@@ -86,8 +86,9 @@ Desktop layouts retain the full navigation and tables. Filtering, sorting,
 selection and modal forms work in both layouts.
 
 Use **Add** or choose a record and press the pencil icon above the list to open a
-modal form. Row pencil icons open the same modal. Edit and delete controls use
-compact SVG icons with accessible labels and tooltips throughout the portal.
+modal form. Row pencil icons open the same modal. Edit and individual delete
+controls use compact SVG icons with accessible labels and tooltips. Bulk-delete
+buttons also show visible text labels.
 The shared SVG sprite is embedded in the page, so displaying icons does not
 require an additional browser request to `icons.svg`. Keep that file deployed:
 PHP reads it when rendering the page.
@@ -102,6 +103,9 @@ reset when navigating or applying filters. Other lists preserve selection
 between pages. Changing filters clears selections
 on records that no longer match, which are excluded from bulk submissions.
 Bulk actions support up to 500 records at a time.
+Garage actions are labeled **Open garages** (green) and **Close garages**
+(amber). Stream actions use the same colors for **Go live** and **Go offline**;
+red is reserved for deletion.
 Day configuration supports batch add, update and delete. Batch add accepts one
 comma-separated day per line in the format shown in the form. Select days and
 press **Update selected days** to open the batch-update modal, which changes

@@ -267,10 +267,10 @@ if (!$rows) echo '<tr><td colspan="10">No records found.</td></tr>';
 echo '</tbody></table></div>';
 if ($selectable) {
     echo '<div class="actions">';
-    if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button name="action" value="live">' . icon('live') . ' Go live</button><button name="action" value="offline">' . icon('stop') . ' Go offline</button>';
-    if ($page === 'parking') echo '<button name="action" value="open">' . icon('check') . ' Set open</button><button name="action" value="closed">' . icon('close') . ' Set closed</button>';
-    if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger icon-button" name="action" value="delete" aria-label="Delete selected records" title="Delete selected records">' . icon('delete') . '</button>';
-    if ($page === 'messages') echo '<button class="danger icon-button" name="action" value="delete" aria-label="Delete selected messages" title="Delete selected messages">' . icon('delete') . '</button>';
+    if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button class="success" name="action" value="live">' . icon('live') . ' Go live</button><button class="warning" name="action" value="offline">' . icon('stop') . ' Go offline</button>';
+    if ($page === 'parking') echo '<button class="success" name="action" value="open">' . icon('check') . ' Open garages</button><button class="warning" name="action" value="closed">' . icon('close') . ' Close garages</button>';
+    if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger" name="action" value="delete" aria-label="Delete selected records" title="Delete selected records">' . icon('delete') . ' Delete selected records</button>';
+    if ($page === 'messages') echo '<button class="danger" name="action" value="delete" aria-label="Delete selected messages" title="Delete selected messages">' . icon('delete') . ' Delete selected messages</button>';
     echo '</div>';
     if ($page === 'days') {
         echo '<fieldset data-batch-update><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
