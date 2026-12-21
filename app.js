@@ -127,6 +127,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     (table.closest('.table-wrap') || table).after(pagination);
     const selectAll = table.querySelector('.select-all');
     let selectionCount;
+    let batchUpdateButton;
     if (selectAll) {
         selectAll.setAttribute('aria-label', 'Select all filtered records (all pages)');
         const caption = document.createElement('span');
@@ -160,6 +161,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         if (!selectAll) return;
         const boxes = [...body.querySelectorAll('input[name="ids[]"]')].filter((box) => !box.disabled);
         const selected = boxes.filter((box) => box.checked).length;
+        if (batchUpdateButton) batchUpdateButton.disabled = selected === 0;
         selectAll.disabled = !boxes.length;
         selectAll.checked = boxes.length > 0 && selected === boxes.length;
         selectAll.indeterminate = selected > 0 && selected < boxes.length;
@@ -284,6 +286,9 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const batchForm = document.querySelector('form[data-batch-form]');
     batchForm?.previousElementSibling?.remove();
     batchForm?.remove();
+    const batchUpdate = document.querySelector('[data-batch-update]');
+    const batchUpdateListForm = batchUpdate?.closest('form');
+    batchUpdate?.remove();
     const openRemote = async (url, source) => {
         opener = source;
         source.disabled = true;
@@ -309,6 +314,26 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         opener = event.currentTarget;
         showForm(batchForm, 'Add multiple days');
     });
+    if (batchUpdate && batchUpdateListForm) {
+        batchUpdateButton = button('Update selected days', (event) => {
+            opener = event.currentTarget;
+            const form = document.createElement('form');
+            form.method = 'post';
+            const selected = [...batchUpdateListForm.querySelectorAll('input[name="ids[]"]:checked:not(:disabled)')];
+            const notice = document.createElement('p');
+            notice.textContent = `${selected.length} selected days.`;
+            form.append(batchUpdateListForm.querySelector('input[name="csrf"]').cloneNode(true), notice);
+            selected.forEach((box) => {
+                const id = document.createElement('input');
+                id.type = 'hidden';
+                id.name = 'ids[]';
+                id.value = box.value;
+                form.append(id);
+            });
+            form.append(batchUpdate);
+            showForm(form, 'Update selected days');
+        });
+    }
     if (editLinks.length) {
         editSelect = document.createElement('select');
         editSelect.setAttribute('aria-label', 'Record to edit');
@@ -324,10 +349,12 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         event.preventDefault();
         const form = event.target;
         const submit = event.submitter;
+        const data = new FormData(form);
+        if (submit?.name) data.append(submit.name, submit.value);
         if (submit) submit.disabled = true;
         dialog.querySelector('.error')?.remove();
         try {
-            const response = await fetch(form.getAttribute('action') || location.href, {method: 'POST', body: new FormData(form)});
+            const response = await fetch(form.getAttribute('action') || location.href, {method: 'POST', body: data});
             if (response.redirected) {
                 location.assign(response.url);
                 return;
@@ -350,8 +377,9 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
 
 document.addEventListener('click', (event) => {
     const button = event.target.closest('button');
-    const action = button?.value || button?.form?.querySelector('input[name="action"]')?.value;
+    const singleMessage = button?.name === 'delete_message';
+    const action = singleMessage ? 'delete' : button?.value || button?.form?.querySelector('input[name="action"]')?.value;
     if (['delete', 'delete_user', 'delete_role'].includes(action)) {
-        if (!window.confirm('Are you sure you want to delete the selected records?')) event.preventDefault();
+        if (!window.confirm(singleMessage ? 'Are you sure you want to delete this message?' : 'Are you sure you want to delete the selected records?')) event.preventDefault();
     }
 });

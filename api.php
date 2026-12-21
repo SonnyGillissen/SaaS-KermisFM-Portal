@@ -26,9 +26,10 @@ function api_validate_push(string $method, string $messagePath, string $titlePat
 }
 
 function api_push_payload(string $message, string $title, string $messagePath, string $titlePath): array {
+    if (trim($message) === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
+    if (trim($title) === '' || strlen($title) > 200) throw new RuntimeException('Enter a title of up to 200 bytes.');
     $payload = [];
     foreach ([[$messagePath, $message], [$titlePath, $title]] as [$path, $value]) {
-        if ($value === '') continue;
         $field = &$payload;
         foreach (explode('.', $path) as $key) $field = &$field[$key];
         $field = $value;

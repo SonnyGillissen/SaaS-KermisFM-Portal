@@ -39,6 +39,7 @@ try {
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
         $action = input('action');
+        if ($page === 'messages' && input('delete_message') !== '') $action = 'delete_message';
         if ($page === 'push' && $action === 'send') {
             $message = input('message');
             $title = input('title');
@@ -46,8 +47,6 @@ try {
             $path = setting($portal, 'message_path');
             $titlePath = setting($portal, 'title_path') ?: 'title';
             $method = setting($portal, 'api_method') ?: 'POST';
-            if ($message === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
-            if (strlen($title) > 200) throw new RuntimeException('Enter a title of up to 200 bytes.');
             if (!$url || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path)) throw new RuntimeException('An administrator must configure the push endpoint and message field.');
             api_https_url($url);
             api_validate_push($method, $path, $titlePath);
@@ -167,9 +166,9 @@ try {
             if (strlen($text) > 65535) throw new RuntimeException('Message is too long.');
             $stmt = $broadcast->prepare('UPDATE messages SET messageText = ? WHERE messageId = ?');
             $stmt->execute([$text, positive_id(input('id'))]);
-        } elseif ($page === 'messages' && $action === 'delete') {
+        } elseif ($page === 'messages' && in_array($action, ['delete', 'delete_message'], true)) {
             require_permission($user, 'messages.delete');
-            $ids = id_list($_POST['ids'] ?? []);
+            $ids = $action === 'delete_message' ? [positive_id(input('delete_message'))] : id_list($_POST['ids'] ?? []);
             $stmt = $broadcast->prepare('DELETE FROM messages WHERE messageId IN (' . placeholders($ids) . ')');
             $stmt->execute($ids);
         } else {
@@ -185,7 +184,7 @@ try {
 }
 if ($error) echo '<p class="error">' . h($error) . '</p>';
 if ($page === 'push') {
-    echo '<h1>Send push notification</h1><p>The title and message are sent to the configured endpoint. Leave the title blank to send only the message.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title (optional) <input name="title" maxlength="200" value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><button>Send notification</button></form>';
+    echo '<h1>Send push notification</h1><p>The title and message are required and sent to the configured endpoint.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title <input name="title" maxlength="200" required value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><button>Send notification</button></form>';
     return;
 }
 if (!$broadcast) return;
@@ -214,7 +213,9 @@ if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label=
 $idField = $schema['id'] ?? ($page === 'messages' ? 'messageId' : 'id');
 $fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? ['dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
 foreach ($fields as $key => $label) echo '<th' . ($page === 'messages' ? ' class="message-' . h($key) . '"' : '') . '>' . h($label) . '</th>';
-if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<th>Action</th>';
+$canEdit = (isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'));
+$canDeleteMessage = $page === 'messages' && allowed($user, 'messages.delete');
+if ($canEdit || $canDeleteMessage) echo '<th>Action</th>';
 echo '</tr></thead><tbody>';
 foreach ($rows as $row) {
     $id = (int)$row[$idField];
@@ -230,7 +231,12 @@ foreach ($rows as $row) {
             echo '<td>' . h($value) . '</td>';
         }
     }
-    if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<td><a href="?page=' . h($page) . '&amp;edit=' . $id . '">Edit</a></td>';
+    if ($canEdit || $canDeleteMessage) {
+        echo '<td>';
+        if ($canEdit) echo '<a href="?page=' . h($page) . '&amp;edit=' . $id . '">Edit</a> ';
+        if ($canDeleteMessage) echo '<button class="danger" name="delete_message" value="' . $id . '" aria-label="Delete message ' . $id . '">Delete</button>';
+        echo '</td>';
+    }
     echo '</tr>';
 }
 if (!$rows) echo '<tr><td colspan="10">No records found.</td></tr>';
@@ -243,7 +249,7 @@ if ($selectable) {
     if ($page === 'messages') echo '<button class="danger" name="action" value="delete">Delete selected messages</button>';
     echo '</div>';
     if ($page === 'days') {
-        echo '<fieldset><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
+        echo '<fieldset data-batch-update><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
         foreach ($dayNames as $day) echo '<option value="' . h($day) . '">' . h($day) . '</option>';
         echo '</select></label><label>Year <input type="number" name="batch_year" min="1000" max="9999"></label><label>Start <input type="datetime-local" name="batch_dayStart" step="1"></label><label>End <input type="datetime-local" name="batch_dayEnd" step="1"></label><button name="action" value="batch_update">Update selected</button></fieldset>';
     }
@@ -275,5 +281,7 @@ if (isset($schema) && allowed($user, $page . '.manage')) {
     echo '<button>Save</button></form>';
     if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post" data-batch-form>' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the day names from the single-day form and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
 } elseif ($page === 'messages' && $edit && allowed($user, 'messages.redact')) {
-    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button></form>';
+    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button>';
+    if ($canDeleteMessage) echo '<button class="danger" name="delete_message" value="' . (int)$edit['messageId'] . '">Delete message</button>';
+    echo '</form>';
 }

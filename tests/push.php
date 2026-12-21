@@ -12,9 +12,25 @@ function expect_payload(array $expected, string $message, string $title, string 
 expect_payload(['message' => 'Hello', 'title' => 'News'], 'Hello', 'News', 'message', 'title');
 expect_payload(['notification' => ['message' => 'Hello', 'title' => 'News']], 'Hello', 'News', 'notification.message', 'notification.title');
 expect_payload(['body' => ['text' => 'Hello'], 'heading' => ['text' => 'News']], 'Hello', 'News', 'body.text', 'heading.text');
-expect_payload(['notification' => ['message' => 'Hello']], 'Hello', '', 'notification.message', 'title');
 expect_payload(['message' => '0', 'title' => '0'], '0', '0', 'message', 'title');
 expect_payload(['message' => 'Hello', 'messageTitle' => 'News'], 'Hello', 'News', 'message', 'messageTitle');
+expect_payload(['message' => str_repeat('m', 4000), 'title' => str_repeat('t', 200)], str_repeat('m', 4000), str_repeat('t', 200), 'message', 'title');
+
+foreach ([
+    ['Hello', ''],
+    ['Hello', " \t\n"],
+    ['Hello', str_repeat('t', 201)],
+    ['', 'News'],
+    [" \t\n", 'News'],
+    [str_repeat('m', 4001), 'News'],
+] as [$message, $title]) {
+    try {
+        api_push_payload($message, $title, 'message', 'title');
+    } catch (RuntimeException $e) {
+        continue;
+    }
+    throw new RuntimeException('Invalid push title or message was accepted.');
+}
 
 foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
     api_validate_push($method, 'notification.message', 'notification.title');

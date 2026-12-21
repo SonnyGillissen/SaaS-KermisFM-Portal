@@ -73,11 +73,15 @@ Moving between pages preserves selections. Changing filters clears selections
 on records that no longer match, which are excluded from bulk submissions.
 Bulk actions support up to 500 records at a time.
 Day configuration supports batch add, update and delete. Batch add accepts one
-comma-separated day per line in the format shown in the form. Batch update
-changes only filled fields. Dates and times are stored as entered, without
+comma-separated day per line in the format shown in the form. Select days and
+press **Update selected days** to open the batch-update modal, which changes
+only filled fields. Without JavaScript, the update fields remain below the list.
+Dates and times are stored as entered, without
 timezone conversion. Message redaction edits the `messageText` field; sender
 and contact details are not altered.
-Message deletion permanently removes the selected messages, including sender
+Use **Delete** on a message row/card or **Delete message** in its edit modal to
+delete that message without selecting rows. Bulk deletion remains available.
+Message deletion permanently removes messages, including sender
 and contact details, after confirmation. Grant **View messages** and the separate
 **Delete messages** permission to enable it; **Redact messages** alone does not
 permit deletion. Administrators have both permissions automatically. Existing
@@ -97,9 +101,9 @@ must not contain one another, and may share a parent object. All supported
 methods send a JSON body with `Content-Type: application/json`.
 A 2xx response indicates success.
 
-The push form accepts an optional title of up to 200 bytes alongside the required
-message of up to 4000 bytes. A blank title is omitted from the payload, preserving
-message-only pushes. Existing installations default to POST without a migration.
+The push form requires both a title of up to 200 bytes and a message of up to
+4000 bytes. Blank or whitespace-only titles and messages are rejected.
+Existing installations default to POST without a migration.
 
 Administrators can select:
 
