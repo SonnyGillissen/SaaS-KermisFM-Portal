@@ -171,7 +171,7 @@ try {
     }
 } catch (Throwable $e) {
     if (isset($broadcast) && $broadcast && $broadcast->inTransaction()) $broadcast->rollBack();
-    error_log((string)$e);
+    error_log(get_class($e) . ': ' . $e->getMessage());
     $error = $e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Operation failed. Check the integration settings and whether records are in use.';
 }
 if ($error) echo '<p class="error">' . h($error) . '</p>';

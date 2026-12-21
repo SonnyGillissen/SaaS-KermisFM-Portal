@@ -3,10 +3,39 @@ if (authType) {
     const showAuthFields = () => {
         document.querySelectorAll('[data-auth-mode]').forEach((fieldset) => {
             fieldset.hidden = fieldset.dataset.authMode !== authType.value;
+            fieldset.querySelectorAll('input, select').forEach((control) => {
+                if (control.type !== 'checkbox') control.required = !fieldset.hidden && ['api_key_header', 'oauth_token_url', 'oauth_client_id'].includes(control.name);
+            });
         });
     };
     authType.addEventListener('change', showAuthFields);
     showAuthFields();
+}
+
+const menuToggle = document.querySelector('.menu-toggle');
+if (menuToggle) {
+    const header = menuToggle.closest('header');
+    menuToggle.hidden = false;
+    header.classList.add('has-menu');
+    const closeMenu = () => {
+        menuToggle.setAttribute('aria-expanded', 'false');
+        header.classList.remove('menu-open');
+    };
+    menuToggle.addEventListener('click', () => {
+        const expanded = menuToggle.getAttribute('aria-expanded') !== 'true';
+        menuToggle.setAttribute('aria-expanded', String(expanded));
+        header.classList.toggle('menu-open', expanded);
+    });
+    header.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && header.classList.contains('menu-open')) {
+            closeMenu();
+            menuToggle.focus();
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (!header.contains(event.target)) closeMenu();
+    });
+    matchMedia('(max-width: 700px)').addEventListener('change', closeMenu);
 }
 
 document.querySelectorAll('table[data-list]').forEach((table) => {
@@ -20,7 +49,20 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     toolbar.setAttribute('aria-label', 'List controls');
     const controls = document.createElement('div');
     controls.className = 'list-controls';
+    controls.id = 'list-filters';
     toolbar.append(controls);
+    const filterToggle = document.createElement('button');
+    filterToggle.type = 'button';
+    filterToggle.className = 'filter-toggle';
+    filterToggle.textContent = '🔎 Filters & ordering';
+    filterToggle.setAttribute('aria-controls', controls.id);
+    filterToggle.setAttribute('aria-expanded', 'false');
+    filterToggle.addEventListener('click', () => {
+        const expanded = filterToggle.getAttribute('aria-expanded') !== 'true';
+        filterToggle.setAttribute('aria-expanded', String(expanded));
+        toolbar.classList.toggle('filters-open', expanded);
+    });
+    toolbar.prepend(filterToggle);
     const field = (label, element) => {
         const wrapper = document.createElement('label');
         wrapper.append(document.createTextNode(label), element);
@@ -56,7 +98,30 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const container = table.closest('form') || table.closest('.table-wrap') || table;
     container.before(toolbar);
     const selectAll = table.querySelector('.select-all');
-    if (selectAll) selectAll.setAttribute('aria-label', 'Select all filtered records');
+    if (selectAll) {
+        selectAll.setAttribute('aria-label', 'Select all filtered records');
+        const caption = document.createElement('span');
+        caption.className = 'mobile-selection-label';
+        caption.textContent = ' Select all filtered records';
+        selectAll.after(caption);
+    }
+    table.classList.add('responsive-list');
+    table.closest('form')?.classList.add('record-list-form');
+    table.closest('form')?.querySelector('.table-hint')?.classList.add('enhanced-hint');
+    table.closest('.table-wrap')?.previousElementSibling?.classList.add('enhanced-hint');
+    const headings = [...table.tHead.rows[0].cells];
+    headings.forEach((cell) => {
+        if (cell.querySelector('.select-all')) cell.classList.add('selection-heading');
+    });
+    rows.forEach((row) => {
+        [...row.cells].forEach((cell, index) => {
+            cell.dataset.label = headings[index].textContent.trim();
+            if (cell.querySelector('input[name="ids[]"]')) {
+                cell.dataset.label = 'Select record';
+                cell.classList.add('selection-cell');
+            }
+        });
+    });
     const syncSelection = () => {
         if (!selectAll) return;
         const boxes = [...body.querySelectorAll('input[name="ids[]"]')].filter((box) => !box.disabled);

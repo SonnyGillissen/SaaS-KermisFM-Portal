@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 layout_start('Portal');
 if ($user) {
-    echo '<nav aria-label="Main navigation"><a href="index.php"><span aria-hidden="true">🏠</span> Home</a>';
+    echo '<button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-navigation" hidden><span aria-hidden="true">☰</span> Menu</button><nav id="main-navigation" aria-label="Main navigation"><a href="index.php"><span aria-hidden="true">🏠</span> Home</a>';
     foreach (['streams' => '📡|Streams', 'channels' => '📻|Channels', 'days' => '📅|Days', 'messages' => '💬|Messages', 'parking' => '🚗|Parking'] as $name => $item) {
         [$icon, $label] = explode('|', $item);
         if (allowed($user, $name . '.view')) echo '<a href="?page=' . h($name) . '"><span aria-hidden="true">' . h($icon) . '</span> ' . h($label) . '</a>';

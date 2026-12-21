@@ -14,7 +14,7 @@ function api_auth_settings(PDO $portal): array {
     foreach (['api_auth_type', 'api_key_header', 'api_key', 'api_token', 'oauth_token_url', 'oauth_client_id', 'oauth_client_secret', 'oauth_scope', 'oauth_method'] as $name) {
         $config[$name] = setting($portal, $name);
     }
-    // Missing authentication settings retain the original optional ******
+    // Missing authentication settings retain the original authorization behavior.
     $config['api_auth_type'] = $config['api_auth_type'] ?: 'bearer';
     $config['api_key_header'] = $config['api_key_header'] ?: 'X-API-Key';
     $config['oauth_method'] = $config['oauth_method'] ?: 'body';
@@ -84,7 +84,7 @@ function api_auth_headers(array $config): array {
     }
     $token = json_decode($response, true);
     if (!is_array($token) || !is_string($token['access_token'] ?? null) || !preg_match('/^[A-Za-z0-9._~+\/-]+=*$/D', $token['access_token']) || !is_string($token['token_type'] ?? null) || strcasecmp($token['token_type'], 'Bearer') !== 0) {
-        throw new RuntimeException('The OAuth endpoint did not return a valid ****** token.');
+        throw new RuntimeException('The OAuth response must contain access_token and token_type set to Bearer.');
     }
     return ['Authorization: Bearer ' . $token['access_token']];
 }

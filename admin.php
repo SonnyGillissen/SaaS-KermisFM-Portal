@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
         redirect($page);
     } catch (Throwable $e) {
         if ($portal->inTransaction()) $portal->rollBack();
-        error_log((string)$e);
+        error_log(get_class($e) . ': ' . $e->getMessage());
         $error = $e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Unable to save. Check the values and ensure the record is not in use.';
     }
 }
@@ -114,7 +114,7 @@ if ($page === 'settings') {
     echo '<label>Message JSON field path <input name="message_path" value="' . h(setting($portal, 'message_path') ?: 'message') . '"></label>';
     $auth = api_auth_settings($portal);
     echo '<label>Authentication <select name="api_auth_type" id="api-auth-type">';
-    foreach (['none' => 'None', 'api_key' => 'API key', 'oauth' => 'OAuth 2.0 (client credentials)', 'bearer' => 'Static ******'] as $value => $label) {
+    foreach (['none' => 'None', 'api_key' => 'API key', 'oauth' => 'OAuth 2.0 (client credentials)', 'bearer' => 'Static authorization (Bearer)'] as $value => $label) {
         echo '<option value="' . h($value) . '"' . ($auth['api_auth_type'] === $value ? ' selected' : '') . '>' . h($label) . '</option>';
     }
     echo '</select></label><p>Leave secret fields blank to keep saved values. Clear a secret only when it is no longer needed.</p>';

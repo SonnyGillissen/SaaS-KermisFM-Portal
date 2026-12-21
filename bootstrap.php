@@ -68,7 +68,8 @@ function flash(string $message): void {
 function setting(PDO $db, string $key): string {
     $stmt = $db->prepare('SELECT value FROM kfp_settings WHERE name = ?');
     $stmt->execute([$key]);
-    return (string)($stmt->fetchColumn() ?: '');
+    $value = $stmt->fetchColumn();
+    return $value === false ? '' : (string)$value;
 }
 function save_setting(PDO $db, string $key, string $value): void {
     $stmt = $db->prepare('INSERT INTO kfp_settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
