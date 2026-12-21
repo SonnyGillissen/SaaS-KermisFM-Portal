@@ -57,6 +57,8 @@ legend { padding: 0 .4rem; font-weight: 700; }
 .message-list .message-emailAddress { width: 17%; }
 .message-list .message-phoneNumber { width: 12%; }
 .message-list .message-messageText { width: 37%; }
+.message-selectable .message-messageText { width: 32%; }
+.message-selectable th:first-child, .message-selectable td:first-child { width: 5%; }
 .message-list .message-value { display: block; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .message-list .message-messageText .message-value { white-space: pre-wrap; }
 .table-hint { display: none; }
@@ -80,6 +82,10 @@ tr:last-child td { border-bottom: 0; }
 .list-controls label:first-child { flex-basis: 16rem; }
 .list-actions select { width: auto; max-width: 100%; flex: 1 1 15rem; margin: 0; }
 .list-count { margin: .75rem 0 0; font-size: .85rem; }
+.list-pagination { flex-wrap: wrap; gap: .75rem; margin: 1rem 0; overflow: visible; }
+.list-pagination label { display: flex; align-items: center; gap: .75rem; margin: 0; }
+.list-pagination select { width: auto; margin: 0; }
+.list-pagination [role=status] { color: #66637c; font-size: .85rem; }
 .record-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border: 1px solid #e8e5f4; border-radius: 1.1rem; color: #24233d; box-shadow: 0 24px 80px #24204855; }
 .record-dialog::backdrop { background: #24204899; backdrop-filter: blur(3px); }
 .record-dialog h2 { margin: .5rem 0 1.5rem; }
@@ -129,6 +135,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     .responsive-list td.selection-cell { border-bottom: 1px solid #eeeaf7; margin-bottom: .25rem; }
     .responsive-list td[colspan] { display: block; }
     .table-wrap .message-list.responsive-list { min-width: 0; table-layout: auto; }
+    .message-list.responsive-list th.selection-heading { width: auto; }
     .message-list.responsive-list td { width: auto; }
     .message-list.responsive-list td.message-messageText { display: block; border-top: 1px solid #eeeaf7; margin-top: .5rem; padding-top: 1rem; }
     .message-list.responsive-list td.message-messageText::before { display: block; margin-bottom: .5rem; }

@@ -205,7 +205,7 @@ $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day conf
 echo '<h1>' . h($titles[$page]) . '</h1>';
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage')) || ($page === 'messages' && allowed($user, 'messages.delete'));
 if ($selectable) echo '<form method="post">' . csrf_field();
-echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list"' : '') . '><thead><tr>';
+echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
 $idField = $schema['id'] ?? ($page === 'messages' ? 'messageId' : 'id');
 $fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? ['dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);

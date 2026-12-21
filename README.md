@@ -33,7 +33,7 @@ modify the broadcast schema.
    tables and operations. Use a local or trusted private connection: the portal
    does not configure MySQL TLS. Configure the push endpoint if needed.
 6. Create roles and users. Grant both the relevant **view** permission and the
-   specific manage/live/redact permission for each screen a user needs. The
+   specific manage/live/redact/delete permission for each screen a user needs. The
    built-in Administrator role has all permissions and cannot be edited or
    deleted. Passwords must be at least 12 characters. Resetting a password
    invalidates that user's existing sessions.
@@ -50,7 +50,11 @@ portal database and its corresponding `config.php` together.
 Each list has a search field, relevant category filters, and ascending/descending
 ordering options. Search and filters combine; use **Reset filters** to restore
 the full list and its default order. Days default to newest start date first.
-These controls require JavaScript.
+Lists show 25 records per page, with options for 50 or 100. Use **Previous**
+and **Next** to browse; filtering, searching and ordering cover the full list,
+not just the current page, and reset pagination to the first page. These controls
+require JavaScript; without it, all records remain visible. Pagination is
+client-side: records are still loaded from the database together.
 
 On mobile, use **Menu** to open navigation and sign-out controls. Lists become
 labeled cards, and **Filters & ordering** expands the search/filter controls.
@@ -63,14 +67,20 @@ Escape; keyboard focus stays inside the modal and returns to its opener on
 close. Validation errors preserve the entered values for correction.
 
 Select one or more rows and use the relevant action; the header checkbox
-selects only the rows matching the current filters. Changing filters clears
-selections on hidden rows, which are excluded from bulk submissions.
+selects only the rows matching the current filters, across **all pages**.
+Moving between pages preserves selections. Changing filters clears selections
+on records that no longer match, which are excluded from bulk submissions.
 Bulk actions support up to 500 records at a time.
 Day configuration supports batch add, update and delete. Batch add accepts one
 comma-separated day per line in the format shown in the form. Batch update
 changes only filled fields. Dates and times are stored as entered, without
 timezone conversion. Message redaction edits the `messageText` field; sender
 and contact details are not altered.
+Message deletion permanently removes the selected messages, including sender
+and contact details, after confirmation. Grant **View messages** and the separate
+**Delete messages** permission to enable it; **Redact messages** alone does not
+permit deletion. Administrators have both permissions automatically. Existing
+custom roles must explicitly be granted the new delete permission.
 
 Channel deletion is rejected by MySQL while streams or schedules reference the
 channel. Resolve those references in the broadcast system first.

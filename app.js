@@ -97,13 +97,37 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     toolbar.append(count);
     const container = table.closest('form') || table.closest('.table-wrap') || table;
     container.before(toolbar);
+    let currentPage = 1;
+    const pagination = document.createElement('nav');
+    pagination.className = 'list-pagination';
+    pagination.setAttribute('aria-label', 'List pagination');
+    const sizeLabel = document.createElement('label');
+    sizeLabel.textContent = 'Rows per page';
+    const pageSize = document.createElement('select');
+    [25, 50, 100].forEach((size) => pageSize.add(new Option(String(size), String(size))));
+    sizeLabel.append(pageSize);
+    const previous = document.createElement('button');
+    previous.type = 'button';
+    previous.textContent = '← Previous';
+    const pageStatus = document.createElement('span');
+    pageStatus.setAttribute('role', 'status');
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Next →';
+    pagination.append(sizeLabel, previous, pageStatus, next);
+    (table.closest('.table-wrap') || table).after(pagination);
     const selectAll = table.querySelector('.select-all');
+    let selectionCount;
     if (selectAll) {
-        selectAll.setAttribute('aria-label', 'Select all filtered records');
+        selectAll.setAttribute('aria-label', 'Select all filtered records (all pages)');
         const caption = document.createElement('span');
         caption.className = 'mobile-selection-label';
-        caption.textContent = ' Select all filtered records';
+        caption.textContent = ' Select all filtered records (all pages)';
         selectAll.after(caption);
+        selectionCount = document.createElement('p');
+        selectionCount.className = 'list-count';
+        selectionCount.setAttribute('role', 'status');
+        toolbar.append(selectionCount);
     }
     table.classList.add('responsive-list');
     table.closest('form')?.classList.add('record-list-form');
@@ -130,6 +154,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         selectAll.disabled = !boxes.length;
         selectAll.checked = boxes.length > 0 && selected === boxes.length;
         selectAll.indeterminate = selected > 0 && selected < boxes.length;
+        selectionCount.textContent = `${selected} selected across all pages. Select all includes every filtered record (up to 500 per action).`;
     };
     const editLinks = rows.flatMap((row) => {
         const link = row.querySelector('a[href*="edit="]');
@@ -139,12 +164,14 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     let editButton;
     const apply = () => {
         const query = search.value.trim().toLocaleLowerCase();
-        rows.forEach((row) => {
+        const matching = new Set(rows.filter((row) => {
             const text = columns.map(({index}) => row.cells[index].textContent).join(' ').toLocaleLowerCase();
-            row.hidden = !text.includes(query) || filters.some(({index, select}) => select.value && row.cells[index].textContent.trim() !== select.value);
+            return text.includes(query) && !filters.some(({index, select}) => select.value && row.cells[index].textContent.trim() !== select.value);
+        }));
+        rows.forEach((row) => {
             row.querySelectorAll('input[name="ids[]"]').forEach((box) => {
-                box.disabled = row.hidden;
-                if (row.hidden) box.checked = false;
+                box.disabled = !matching.has(row);
+                if (box.disabled) box.checked = false;
             });
         });
         const sorted = [...rows];
@@ -153,8 +180,16 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             sorted.sort((a, b) => a.cells[column].textContent.trim().localeCompare(b.cells[column].textContent.trim(), undefined, {numeric: true, sensitivity: 'base'}) * (direction === 'asc' ? 1 : -1));
         }
         sorted.forEach((row) => body.append(row));
-        const visible = rows.filter((row) => !row.hidden).length;
-        count.textContent = `${visible} of ${rows.length} records`;
+        const filtered = sorted.filter((row) => matching.has(row));
+        const pages = Math.max(1, Math.ceil(filtered.length / Number(pageSize.value)));
+        currentPage = Math.min(currentPage, pages);
+        const start = (currentPage - 1) * Number(pageSize.value);
+        const pageRows = new Set(filtered.slice(start, start + Number(pageSize.value)));
+        rows.forEach((row) => { row.hidden = !pageRows.has(row); });
+        count.textContent = `${filtered.length} of ${rows.length} records`;
+        pageStatus.textContent = `Page ${currentPage} of ${pages} · Showing ${filtered.length ? start + 1 : 0}–${start + pageRows.size} of ${filtered.length}`;
+        previous.disabled = currentPage === 1;
+        next.disabled = currentPage === pages;
         let empty = body.querySelector('[data-empty]');
         if (!empty) {
             empty = body.insertRow();
@@ -163,14 +198,14 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             cell.colSpan = table.tHead.rows[0].cells.length;
         }
         empty.cells[0].textContent = 'No matching records.';
-        empty.hidden = visible > 0;
+        empty.hidden = filtered.length > 0;
         // The server-rendered empty placeholder is replaced by the filtered status.
         [...body.rows].filter((row) => !rows.includes(row) && row !== empty).forEach((row) => { row.hidden = true; });
         if (editSelect) {
             editSelect.replaceChildren(new Option('Choose a record to edit', ''));
             sorted.forEach((row) => {
                 const item = editLinks.find((entry) => entry.row === row);
-                if (item && !row.hidden) {
+                if (item && matching.has(row)) {
                     const label = columns.slice(0, 3).map(({index}) => row.cells[index].textContent.trim()).join(' · ');
                     editSelect.add(new Option(label, item.link.href));
                 }
@@ -179,14 +214,21 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         }
         syncSelection();
     };
-    search.addEventListener('input', apply);
-    filters.forEach(({select}) => select.addEventListener('change', apply));
-    order.addEventListener('change', apply);
+    const firstPage = () => {
+        currentPage = 1;
+        apply();
+    };
+    previous.addEventListener('click', () => { currentPage--; apply(); });
+    next.addEventListener('click', () => { currentPage++; apply(); });
+    pageSize.addEventListener('change', firstPage);
+    search.addEventListener('input', firstPage);
+    filters.forEach(({select}) => select.addEventListener('change', firstPage));
+    order.addEventListener('change', firstPage);
     reset.addEventListener('click', () => {
         search.value = '';
         filters.forEach(({select}) => { select.value = ''; });
         order.value = '';
-        apply();
+        firstPage();
     });
     table.addEventListener('change', (event) => {
         if (event.target === selectAll) {
