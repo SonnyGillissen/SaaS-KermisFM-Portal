@@ -88,13 +88,13 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             return {...column, select, defaultValue};
         });
     const order = field('↕ Order by', document.createElement('select'));
-    order.add(new Option(isDays ? 'Default (day name descending)' : 'Default order', ''));
+    order.add(new Option(isDays ? 'Default (day name ascending)' : 'Default order', ''));
     columns.forEach(({index, label}) => {
         order.add(new Option(`${label} ↑ Ascending`, `${index}:asc`));
         order.add(new Option(`${label} ↓ Descending`, `${index}:desc`));
     });
     const dayColumn = isDays ? columns.find(({label}) => label === 'Day') : null;
-    const defaultOrder = dayColumn ? `${dayColumn.index}:desc` : '';
+    const defaultOrder = dayColumn ? `${dayColumn.index}:asc` : '';
     order.value = defaultOrder;
     const reset = document.createElement('button');
     reset.type = 'button';

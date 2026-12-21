@@ -49,8 +49,8 @@ portal database and its corresponding `config.php` together.
 
 Each list has a search field, relevant category filters, and ascending/descending
 ordering options. Search and filters combine; use **Reset filters** to restore
-the default filters and order. Days default to the current year and descending
-day-name order (10 before 9). Select **All** in the Year filter to see other years.
+the default filters and order. Days default to the current year and ascending
+day-name order (1, 2, ... 10). Select **All** in the Year filter to see other years.
 Lists show 25 records per page, with options for 50 or 100. Use **Previous**
 and **Next** to browse; filtering, searching and ordering cover the full list,
 not just the current page, and reset pagination to the first page. These controls

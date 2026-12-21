@@ -192,7 +192,7 @@ if (!$broadcast) return;
 try {
     if (isset($schemas[$page])) {
         $schema = $schemas[$page];
-        $order = $page === 'days' ? 'CAST(`dayName` AS UNSIGNED) DESC, `dayName` DESC, `dayId` DESC' : "`{$schema['id']}`";
+        $order = $page === 'days' ? 'CAST(`dayName` AS UNSIGNED) ASC, `dayName` ASC, `dayId` ASC' : "`{$schema['id']}`";
         $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY $order")->fetchAll();
     } elseif ($page === 'messages') {
         $rows = $broadcast->query('SELECT messageId, dateSent, senderName, emailAddress, phoneNumber, messageText FROM messages ORDER BY dateSent DESC')->fetchAll();
