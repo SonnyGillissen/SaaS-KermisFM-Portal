@@ -1,1 +1,72 @@
-# SaaS-KermisFM-Portal
+# Kermis FM management portal
+
+A vanilla PHP portal for managing broadcast streams, channels, days, messages,
+parking and push notifications. The portal uses its own MySQL database and
+connects separately to the existing broadcast database; it does not create or
+modify the broadcast schema.
+
+## Requirements
+
+- PHP 8.1 or newer with PDO MySQL, cURL, JSON and sessions enabled.
+- MySQL or MariaDB, with a separate empty database for portal configuration.
+- The broadcast database matching the supplied schema (`channels`, `streams`,
+  `dayConfiguration`, `messages`, and `parkingData`).
+- HTTPS hosting with PHP execution enabled. No build step, Composer or npm is
+  required.
+
+## Installation
+
+1. Back up the broadcast database. Create an empty portal database and a MySQL
+   user permitted to create and modify tables in it.
+2. Upload the files to your PHP hosting. Make the application directory writable
+   by PHP temporarily. Restrict access to the site during installation so an
+   unauthorized visitor cannot run the first-use wizard.
+3. Visit the site and complete the installer with the **portal** database
+   credentials and an administrator account. The installer writes `config.php`
+   and creates `kfp_` tables. It will not overwrite existing portal users.
+4. Remove write access to the application directory after installation and
+   restrict access to `config.php`, backups and database credentials. Ensure
+   PHP files are executed, not served as source. Back up `config.php` securely
+   along with the portal database: losing it does not reset existing users.
+5. Sign in, open **Settings**, and enter the existing broadcast database
+   connection. Use a separate database account restricted to the required
+   tables and operations. Use a local or trusted private connection: the portal
+   does not configure MySQL TLS. Configure the push endpoint if needed.
+6. Create roles and users. Grant both the relevant **view** permission and the
+   specific manage/live/redact permission for each screen a user needs. The
+   built-in Administrator role has all permissions and cannot be edited or
+   deleted. Passwords must be at least 12 characters.
+
+The portal database stores the broadcast database password and optional API
+credential. Restrict database and filesystem access, use HTTPS for the portal,
+and grant administrator access only to trusted staff. Administrators can
+configure outbound connections. Blank credential fields retain existing values;
+the accompanying checkboxes clear them. For disaster recovery, restore the
+portal database and its corresponding `config.php` together.
+
+## Operations
+
+Select one or more rows and use the relevant action; the header checkbox
+selects all displayed rows. Bulk actions support up to 500 records at a time.
+Day configuration supports batch add, update and delete. Batch add accepts one
+comma-separated day per line in the format shown in the form. Batch update
+changes only filled fields. Dates and times are stored as entered, without
+timezone conversion. Message redaction edits the `messageText` field; sender
+and contact details are not altered.
+
+Channel deletion is rejected by MySQL while streams or schedules reference the
+channel. Resolve those references in the broadcast system first.
+
+## Push API
+
+Settings accepts an HTTPS endpoint, an optional authorization credential, and
+a dotted JSON field path for the message. For example, `notification.message`
+sends `{"notification":{"message":"..."}}` as an HTTPS POST with
+`Content-Type: application/json`. When supplied, the credential is sent as an
+HTTP `Authorization` header using the `Bearer` scheme. A 2xx response indicates success; redirects
+are not followed. Server TLS certificates must be trusted by PHP/cURL.
+
+The actual Kermis FM API contract has not been supplied. This integration
+supports the JSON body and authorization scheme described above; endpoints
+requiring extra fields, a different method or authentication need further
+adaptation. Test against a non-production endpoint before sending real pushes.

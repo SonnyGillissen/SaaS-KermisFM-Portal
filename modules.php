@@ -53,8 +53,12 @@ try {
             curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR), CURLOPT_HTTPHEADER => $headers, CURLOPT_WRITEFUNCTION => static fn($handle, $data) => strlen($data), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
             $result = curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            $curlError = curl_errno($curl);
             curl_close($curl);
-            if ($result === false || $status < 200 || $status >= 300) throw new RuntimeException('Push request failed. Check the endpoint and server logs.');
+            if ($result === false || $status < 200 || $status >= 300) {
+                error_log('Push request failed: cURL error ' . $curlError . ', HTTP status ' . $status);
+                throw new RuntimeException('Push request failed. Check the endpoint and server logs.');
+            }
         } elseif (isset($schemas[$page]) && $action === 'save') {
             require_permission($user, $page . '.manage');
             $schema = $schemas[$page];
