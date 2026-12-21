@@ -9,6 +9,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
+header('Cache-Control: no-store');
 
 const PERMISSIONS = [
     'streams.view' => 'View streams',
@@ -105,7 +106,7 @@ function input(string $name): string {
     return trim(is_string($_POST[$name] ?? null) ? $_POST[$name] : '');
 }
 function layout_start(string $title): void {
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"></head><body><header><strong>Kermis FM Portal</strong>';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body><header><strong><span aria-hidden="true">🎡</span> Kermis FM <small>PORTAL</small></strong>';
 }
 function layout_end(): void {
     echo '</main></body></html>';

@@ -1,0 +1,75 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #24233d;
+    background: #f5f4fb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+header {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    padding: 1rem max(1.25rem, calc((100vw - 1440px) / 2));
+    background: #242048;
+    color: white;
+    box-shadow: 0 4px 20px #24204822;
+}
+header strong { font-size: 1.15rem; white-space: nowrap; letter-spacing: -.03em; }
+header strong small { display: block; padding-left: 1.9rem; font-size: .58rem; letter-spacing: .2em; color: #bdb1ff; }
+nav { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: .25rem; }
+nav a { color: #f0edff; text-decoration: none; padding: .6rem .7rem; border-radius: .6rem; font-size: .9rem; font-weight: 600; }
+nav a:hover, nav a:focus-visible { background: #ffffff20; color: white; }
+.logout { margin: 0; }
+.logout button { background: #ffffff1a; color: white; box-shadow: none; }
+main { max-width: 1440px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.8rem, 3vw, 2.5rem); letter-spacing: -.04em; }
+h2 { margin: 2rem 0 1rem; letter-spacing: -.03em; }
+p { color: #66637c; line-height: 1.6; }
+a { color: #6350ca; font-weight: 650; }
+form:not(.inline):not(.logout) { max-width: 100%; }
+main > form { background: white; padding: 1.5rem; border: 1px solid #e8e5f4; border-radius: 1.1rem; box-shadow: 0 8px 30px #29214e0a; }
+main > form:has(.table-wrap) { padding: 0; border: 0; box-shadow: none; background: transparent; }
+label { display: block; max-width: 42rem; margin: 0 0 1rem; font-weight: 650; font-size: .9rem; }
+input:not([type=checkbox]), select, textarea {
+    display: block; width: 100%; margin-top: .4rem; padding: .75rem .85rem;
+    color: #24233d; font: inherit; background: #faf9ff; border: 1px solid #dcd8ed; border-radius: .6rem;
+}
+textarea { min-height: 9rem; resize: vertical; }
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 3px solid #aa9bff; outline-offset: 2px; }
+input[type=checkbox] { width: 1rem; height: 1rem; accent-color: #7059dc; vertical-align: middle; }
+button {
+    border: 0; border-radius: .65rem; padding: .7rem 1rem; background: #7059dc; color: white;
+    font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 10px #7059dc33;
+}
+button:hover { background: #5941c4; }
+button.danger { background: #b8345a; }
+button.danger:hover { background: #932849; }
+.inline { display: inline-block; margin: .25rem .75rem .5rem 0; }
+fieldset { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #e4e0f1; border-radius: .8rem; }
+legend { padding: 0 .4rem; font-weight: 700; }
+.table-wrap { width: 100%; overflow-x: auto; background: white; border: 1px solid #e8e5f4; border-radius: 1rem; }
+.table-wrap table { min-width: 650px; }
+.table-hint { display: none; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+main > table { display: block; max-width: 100%; overflow-x: auto; background: white; border-radius: 1rem; }
+th, td { padding: .9rem 1rem; border-bottom: 1px solid #eeeaf7; vertical-align: top; overflow-wrap: anywhere; }
+th { color: #69627e; background: #faf9ff; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; }
+tr:last-child td { border-bottom: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.notice, .error { padding: .9rem 1rem; border-radius: .7rem; color: #22563d; background: #e3f7ea; }
+.error { color: #8c2640; background: #ffebef; }
+.welcome { padding: clamp(2rem, 5vw, 4rem); border-radius: 1.5rem; color: white; background: linear-gradient(120deg, #332665, #7250cf 65%, #d47cae); box-shadow: 0 16px 40px #5c43af33; }
+.welcome p { max-width: 38rem; color: #f3edff; font-size: 1.05rem; }
+.welcome .eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .17em; }
+.welcome-icon { display: block; font-size: 2.5rem; margin-bottom: 1rem; }
+@media (max-width: 700px) {
+    header { gap: .8rem; }
+    nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: .3rem; }
+    nav a { white-space: nowrap; }
+    .logout { margin-left: auto; }
+    main { padding: 1.25rem 1rem 3rem; }
+    main > form { padding: 1rem; }
+    .table-hint { display: block; font-size: .8rem; }
+}

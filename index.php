@@ -56,12 +56,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 layout_start('Portal');
 if ($user) {
-    echo '<nav><a href="index.php">Home</a>';
-    foreach (['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Days', 'messages' => 'Messages', 'parking' => 'Parking'] as $name => $label) {
-        if (allowed($user, $name . '.view')) echo '<a href="?page=' . h($name) . '">' . h($label) . '</a>';
+    echo '<nav aria-label="Main navigation"><a href="index.php"><span aria-hidden="true">🏠</span> Home</a>';
+    foreach (['streams' => '📡|Streams', 'channels' => '📻|Channels', 'days' => '📅|Days', 'messages' => '💬|Messages', 'parking' => '🚗|Parking'] as $name => $item) {
+        [$icon, $label] = explode('|', $item);
+        if (allowed($user, $name . '.view')) echo '<a href="?page=' . h($name) . '"><span aria-hidden="true">' . h($icon) . '</span> ' . h($label) . '</a>';
     }
-    if (allowed($user, 'push.send')) echo '<a href="?page=push">Push</a>';
-    if ((int)$user['is_admin'] === 1) echo '<a href="?page=settings">Settings</a><a href="?page=users">Users</a><a href="?page=roles">Roles</a>';
+    if (allowed($user, 'push.send')) echo '<a href="?page=push"><span aria-hidden="true">🔔</span> Push</a>';
+    if ((int)$user['is_admin'] === 1) echo '<a href="?page=settings"><span aria-hidden="true">⚙️</span> Settings</a><a href="?page=users"><span aria-hidden="true">👥</span> Users</a><a href="?page=roles"><span aria-hidden="true">🔑</span> Roles</a>';
     echo '</nav><form class="logout" method="post">' . csrf_field() . '<input type="hidden" name="action" value="logout"><button>Sign out (' . h($user['username']) . ')</button></form>';
 }
 echo '</header><main>';
@@ -81,6 +82,6 @@ if (!$user) {
 } elseif (in_array($page, ['streams', 'channels', 'days', 'messages', 'parking', 'push'], true)) {
     require __DIR__ . '/modules.php';
 } else {
-    echo '<h1>Welcome</h1><p>Select an action from the navigation.</p>';
+    echo '<div class="welcome"><span class="welcome-icon" aria-hidden="true">🎙️</span><p class="eyebrow">YOUR BROADCAST, IN HARMONY</p><h1>Welcome to your portal</h1><p>Everything you need to keep Kermis FM on air, all in one place. Choose an action from the navigation to get started.</p></div>';
 }
 layout_end();

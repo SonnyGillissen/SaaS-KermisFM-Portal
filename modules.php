@@ -1,0 +1,258 @@
+<?php
+declare(strict_types=1);
+defined('KFP_APP') || exit;
+
+function day_datetime(string $value): string {
+    $value = str_replace('T', ' ', $value);
+    if (strlen($value) === 16) $value .= ':00';
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value);
+    if (!$date || $date->format('Y-m-d H:i:s') !== $value) throw new RuntimeException('Enter a valid date and time.');
+    return $value;
+}
+function positive_id(string $value): int {
+    if (!preg_match('/^[1-9][0-9]{0,9}$/D', $value)) throw new RuntimeException('Invalid record ID.');
+    return (int)$value;
+}
+function day_values(array $values, array $dayNames): array {
+    [$day, $year, $start, $end] = array_map('trim', $values);
+    $start = day_datetime($start);
+    $end = day_datetime($end);
+    if (!in_array($day, $dayNames, true) || !preg_match('/^[0-9]{4}$/D', $year) || (int)$year < 1 || $start >= $end) throw new RuntimeException('Enter a valid day, four-digit year, and time range.');
+    return [$day, $year, $start, $end];
+}
+$dayNames = ['1 - Vrijdag', '2 - Zaterdag', '3 - Zondag', '4 - Maandag', '5 - Dinsdag', '6 - Woensdag', '7 - Donderdag', '8 - Vrijdag', '9 - Zaterdag', '10 - Zondag'];
+$schemas = [
+    'streams' => ['table' => 'streams', 'id' => 'streamId', 'fields' => ['streamType' => 'Type', 'channelId' => 'Channel', 'endpointUrl' => 'Endpoint URL', 'isLive' => 'Live']],
+    'channels' => ['table' => 'channels', 'id' => 'channelId', 'fields' => ['channelName' => 'Name']],
+    'days' => ['table' => 'dayConfiguration', 'id' => 'dayId', 'fields' => ['dayName' => 'Day', 'year' => 'Year', 'dayStart' => 'Start', 'dayEnd' => 'End']],
+];
+$permission = $page === 'push' ? 'push.send' : $page . '.view';
+require_permission($user, $permission);
+$error = '';
+try {
+    $broadcast = null;
+    if ($page !== 'push') {
+        $config = json_decode(setting($portal, 'broadcast_db'), true);
+        if (!is_array($config)) throw new RuntimeException('A portal administrator must configure the broadcast database first.');
+        $broadcast = db($config);
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
+        $action = input('action');
+        if ($page === 'push' && $action === 'send') {
+            $message = input('message');
+            $url = setting($portal, 'api_url');
+            $path = setting($portal, 'message_path');
+            if ($message === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
+            if (!$url || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path)) throw new RuntimeException('An administrator must configure the push endpoint and message field.');
+            $payload = $message;
+            foreach (array_reverse(explode('.', $path)) as $key) $payload = [$key => $payload];
+            $headers = ['Content-Type: application/json', 'Accept: application/json'];
+            $token = setting($portal, 'api_token');
+            if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
+            $curl = curl_init($url);
+            curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR), CURLOPT_HTTPHEADER => $headers, CURLOPT_WRITEFUNCTION => static fn($handle, $data) => strlen($data), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
+            $result = curl_exec($curl);
+            $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            curl_close($curl);
+            if ($result === false || $status < 200 || $status >= 300) throw new RuntimeException('Push request failed. Check the endpoint and server logs.');
+        } elseif (isset($schemas[$page]) && $action === 'save') {
+            require_permission($user, $page . '.manage');
+            $schema = $schemas[$page];
+            $id = input('id') === '' ? 0 : positive_id(input('id'));
+            if ($page === 'channels') {
+                $name = input('channelName');
+                if ($name === '' || strlen($name) > 255) throw new RuntimeException('Enter a channel name of up to 255 bytes.');
+                $values = [$name];
+                $columns = ['channelName'];
+            } elseif ($page === 'streams') {
+                $type = input('streamType');
+                $channel = positive_id(input('channelId'));
+                $endpoint = input('endpointUrl');
+                $live = input('isLive');
+                if (!in_array($type, ['RAW', 'RTMP', 'Embed'], true) || $endpoint === '' || strlen($endpoint) > 65535 || !in_array($live, ['0', '1'], true)) throw new RuntimeException('Enter valid stream details.');
+                if ($id) {
+                    $stmt = $broadcast->prepare('SELECT isLive FROM streams WHERE streamId = ?');
+                    $stmt->execute([$id]);
+                    $current = $stmt->fetchColumn();
+                    if ($current === false) throw new RuntimeException('Stream not found.');
+                    if ((string)$current !== $live) require_permission($user, 'streams.live');
+                } elseif ($live === '1') {
+                    require_permission($user, 'streams.live');
+                }
+                $columns = ['streamType', 'channelId', 'endpointUrl', 'isLive'];
+                $values = [$type, $channel, $endpoint, $live];
+            } else {
+                $columns = ['dayName', 'year', 'dayStart', 'dayEnd'];
+                $values = day_values([input('dayName'), input('year'), input('dayStart'), input('dayEnd')], $dayNames);
+            }
+            if ($id) {
+                $assignments = implode(', ', array_map(fn($column) => "`$column` = ?", $columns));
+                $stmt = $broadcast->prepare("UPDATE `{$schema['table']}` SET $assignments WHERE `{$schema['id']}` = ?");
+                $stmt->execute([...$values, $id]);
+            } else {
+                $columnSql = implode(', ', array_map(fn($column) => "`$column`", $columns));
+                $stmt = $broadcast->prepare("INSERT INTO `{$schema['table']}` ($columnSql) VALUES (" . placeholders($values) . ')');
+                $stmt->execute($values);
+            }
+        } elseif (isset($schemas[$page]) && $action === 'delete') {
+            require_permission($user, $page . '.manage');
+            $ids = id_list($_POST['ids'] ?? []);
+            $schema = $schemas[$page];
+            $stmt = $broadcast->prepare("DELETE FROM `{$schema['table']}` WHERE `{$schema['id']}` IN (" . placeholders($ids) . ')');
+            $stmt->execute($ids);
+        } elseif ($page === 'streams' && in_array($action, ['live', 'offline'], true)) {
+            require_permission($user, 'streams.live');
+            $ids = id_list($_POST['ids'] ?? []);
+            $stmt = $broadcast->prepare('UPDATE streams SET isLive = ? WHERE streamId IN (' . placeholders($ids) . ')');
+            $stmt->execute([$action === 'live' ? 1 : 0, ...$ids]);
+        } elseif ($page === 'days' && $action === 'batch_add') {
+            require_permission($user, 'days.manage');
+            $lines = preg_split('/\R/', input('batch_days'));
+            if (!$lines || count($lines) > 500) throw new RuntimeException('Enter between 1 and 500 days.');
+            $days = [];
+            foreach ($lines as $line) {
+                if (trim($line) === '') continue;
+                $parts = explode(',', $line);
+                if (count($parts) !== 4) throw new RuntimeException('Each day must have a name, year, start and end separated by commas.');
+                $days[] = day_values($parts, $dayNames);
+            }
+            if (!$days) throw new RuntimeException('Enter at least one day.');
+            $broadcast->beginTransaction();
+            $stmt = $broadcast->prepare('INSERT INTO dayConfiguration (dayName, year, dayStart, dayEnd) VALUES (?, ?, ?, ?)');
+            foreach ($days as $day) $stmt->execute($day);
+            $broadcast->commit();
+        } elseif ($page === 'days' && $action === 'batch_update') {
+            require_permission($user, 'days.manage');
+            $ids = id_list($_POST['ids'] ?? []);
+            $updates = [];
+            $day = input('batch_dayName');
+            if ($day !== '') {
+                if (!in_array($day, $dayNames, true)) throw new RuntimeException('Enter a valid day name.');
+                $updates['dayName'] = $day;
+            }
+            $year = input('batch_year');
+            if ($year !== '') {
+                if (!preg_match('/^[0-9]{4}$/D', $year) || (int)$year < 1) throw new RuntimeException('Enter a valid year.');
+                $updates['year'] = $year;
+            }
+            foreach (['dayStart', 'dayEnd'] as $field) if (input('batch_' . $field) !== '') $updates[$field] = day_datetime(input('batch_' . $field));
+            if (!$updates) throw new RuntimeException('Enter at least one batch value.');
+            $broadcast->beginTransaction();
+            $stmt = $broadcast->prepare('SELECT dayStart, dayEnd FROM dayConfiguration WHERE dayId IN (' . placeholders($ids) . ') FOR UPDATE');
+            $stmt->execute($ids);
+            foreach ($stmt->fetchAll() as $row) {
+                if (($updates['dayStart'] ?? $row['dayStart']) >= ($updates['dayEnd'] ?? $row['dayEnd'])) throw new RuntimeException('Each day must end after it starts.');
+            }
+            $assignments = implode(', ', array_map(fn($column) => "`$column` = ?", array_keys($updates)));
+            $stmt = $broadcast->prepare("UPDATE dayConfiguration SET $assignments WHERE dayId IN (" . placeholders($ids) . ')');
+            $stmt->execute([...array_values($updates), ...$ids]);
+            $broadcast->commit();
+        } elseif ($page === 'parking' && in_array($action, ['open', 'closed'], true)) {
+            require_permission($user, 'parking.manage');
+            $ids = id_list($_POST['ids'] ?? []);
+            $stmt = $broadcast->prepare('UPDATE parkingData SET `open` = ? WHERE id IN (' . placeholders($ids) . ')');
+            $stmt->execute([$action === 'open' ? 1 : 0, ...$ids]);
+        } elseif ($page === 'messages' && $action === 'redact') {
+            require_permission($user, 'messages.redact');
+            $text = (string)($_POST['messageText'] ?? '');
+            if (strlen($text) > 65535) throw new RuntimeException('Message is too long.');
+            $stmt = $broadcast->prepare('UPDATE messages SET messageText = ? WHERE messageId = ?');
+            $stmt->execute([$text, positive_id(input('id'))]);
+        } else {
+            throw new RuntimeException('Invalid action.');
+        }
+        flash($page === 'push' ? 'Push notification sent.' : 'Changes saved.');
+        redirect($page);
+    }
+} catch (Throwable $e) {
+    if (isset($broadcast) && $broadcast && $broadcast->inTransaction()) $broadcast->rollBack();
+    error_log((string)$e);
+    $error = $e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Operation failed. Check the integration settings and whether records are in use.';
+}
+if ($error) echo '<p class="error">' . h($error) . '</p>';
+if ($page === 'push') {
+    echo '<h1>Send push notification</h1><p>The message is sent to the configured endpoint.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Message <textarea name="message" maxlength="4000" required></textarea></label><button>Send notification</button></form>';
+    return;
+}
+if (!$broadcast) return;
+try {
+    if (isset($schemas[$page])) {
+        $schema = $schemas[$page];
+        $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY `{$schema['id']}`")->fetchAll();
+    } elseif ($page === 'messages') {
+        $rows = $broadcast->query('SELECT messageId, dateSent, senderName, emailAddress, phoneNumber, messageText FROM messages ORDER BY dateSent DESC')->fetchAll();
+    } else {
+        $rows = $broadcast->query('SELECT id, garageName, `open`, capacity, vacantSpaces FROM parkingData ORDER BY garageName')->fetchAll();
+    }
+    $channels = $page === 'streams' ? $broadcast->query('SELECT channelId, channelName FROM channels ORDER BY channelName')->fetchAll() : [];
+} catch (Throwable $e) {
+    error_log((string)$e);
+    echo '<p class="error">Unable to load records. Check the broadcast database schema.</p>';
+    return;
+}
+$titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day configuration', 'messages' => 'Messages', 'parking' => 'Parking garages'];
+echo '<h1>' . h($titles[$page]) . '</h1>';
+$selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage'));
+if ($selectable) echo '<form method="post">' . csrf_field();
+echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table><thead><tr>';
+if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
+$fields = isset($schema) ? [$schema['id'] => 'ID'] + $schema['fields'] : ($page === 'messages' ? ['messageId' => 'ID', 'dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['id' => 'ID', 'garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
+foreach ($fields as $label) echo '<th>' . h($label) . '</th>';
+if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<th>Action</th>';
+echo '</tr></thead><tbody>';
+foreach ($rows as $row) {
+    $id = (int)$row[array_key_first($fields)];
+    echo '<tr>';
+    if ($selectable) echo '<td><input type="checkbox" name="ids[]" value="' . $id . '" aria-label="Select record ' . $id . '"></td>';
+    foreach ($fields as $key => $label) {
+        $value = $row[$key];
+        if ($key === 'isLive' || $key === 'open') $value = (int)$value ? 'Yes' : 'No';
+        if ($page === 'streams' && $key === 'channelId') foreach ($channels as $channel) if ((int)$channel['channelId'] === (int)$value) $value = $channel['channelName'];
+        echo '<td>' . h($value) . '</td>';
+    }
+    if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<td><a href="?page=' . h($page) . '&amp;edit=' . $id . '">Edit</a></td>';
+    echo '</tr>';
+}
+if (!$rows) echo '<tr><td colspan="10">No records found.</td></tr>';
+echo '</tbody></table></div>';
+if ($selectable) {
+    echo '<div class="actions">';
+    if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button name="action" value="live"><span aria-hidden="true">🔴</span> Go live</button><button name="action" value="offline"><span aria-hidden="true">⏹️</span> Go offline</button>';
+    if ($page === 'parking') echo '<button name="action" value="open"><span aria-hidden="true">🟢</span> Set open</button><button name="action" value="closed"><span aria-hidden="true">🔴</span> Set closed</button>';
+    if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger" name="action" value="delete">Delete selected</button>';
+    echo '</div>';
+    if ($page === 'days') {
+        echo '<fieldset><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
+        foreach ($dayNames as $day) echo '<option value="' . h($day) . '">' . h($day) . '</option>';
+        echo '</select></label><label>Year <input type="number" name="batch_year" min="1000" max="9999"></label><label>Start <input type="datetime-local" name="batch_dayStart" step="1"></label><label>End <input type="datetime-local" name="batch_dayEnd" step="1"></label><button name="action" value="batch_update">Update selected</button></fieldset>';
+    }
+    echo '</form>';
+}
+$edit = null;
+foreach ($rows as $row) if ((int)$row[array_key_first($fields)] === (int)($_GET['edit'] ?? 0)) $edit = $row;
+if (isset($schema) && allowed($user, $page . '.manage')) {
+    echo '<h2>' . ($edit ? 'Edit' : 'Add') . ' ' . h(rtrim($page, 's')) . '</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="' . h($edit[$schema['id']] ?? '') . '">';
+    foreach ($schema['fields'] as $key => $label) {
+        $value = $edit[$key] ?? '';
+        echo '<label>' . h($label) . ' ';
+        if ($key === 'channelId' || $key === 'streamType' || $key === 'dayName' || $key === 'isLive') {
+            $options = $key === 'channelId' ? array_column($channels, 'channelName', 'channelId') : ($key === 'streamType' ? array_combine(['RAW', 'RTMP', 'Embed'], ['RAW', 'RTMP', 'Embed']) : ($key === 'dayName' ? array_combine($dayNames, $dayNames) : ['0' => 'No', '1' => 'Yes']));
+            if ($key === 'isLive' && !allowed($user, 'streams.live')) {
+                echo '<input type="hidden" name="isLive" value="' . h($edit['isLive'] ?? '0') . '">' . ((int)($edit['isLive'] ?? 0) ? 'Yes' : 'No');
+            } else {
+                echo '<select name="' . h($key) . '" required>';
+                foreach ($options as $option => $text) echo '<option value="' . h($option) . '"' . ((string)$value === (string)$option ? ' selected' : '') . '>' . h($text) . '</option>';
+                echo '</select>';
+            }
+        } else {
+            $type = in_array($key, ['dayStart', 'dayEnd'], true) ? 'datetime-local' : ($key === 'year' ? 'number' : 'text');
+            if ($type === 'datetime-local') $value = str_replace(' ', 'T', (string)$value);
+            echo '<input name="' . h($key) . '" type="' . $type . '" value="' . h($value) . '" required' . ($type === 'datetime-local' ? ' step="1"' : '') . ($key === 'year' ? ' min="1" max="9999"' : '') . '>';
+        }
+        echo '</label>';
+    }
+    echo '<button>Save</button></form>';
+    if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the same day names as the form above and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
+} elseif ($page === 'messages' && $edit && allowed($user, 'messages.redact')) {
+    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button></form>';
+}
