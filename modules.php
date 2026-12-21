@@ -182,7 +182,8 @@ if (!$broadcast) return;
 try {
     if (isset($schemas[$page])) {
         $schema = $schemas[$page];
-        $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY `{$schema['id']}`")->fetchAll();
+        $order = $page === 'days' ? '`dayStart` DESC, `dayId` DESC' : "`{$schema['id']}`";
+        $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY $order")->fetchAll();
     } elseif ($page === 'messages') {
         $rows = $broadcast->query('SELECT messageId, dateSent, senderName, emailAddress, phoneNumber, messageText FROM messages ORDER BY dateSent DESC')->fetchAll();
     } else {
@@ -198,7 +199,7 @@ $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day conf
 echo '<h1>' . h($titles[$page]) . '</h1>';
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage'));
 if ($selectable) echo '<form method="post">' . csrf_field();
-echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table><thead><tr>';
+echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
 $fields = isset($schema) ? [$schema['id'] => 'ID'] + $schema['fields'] : ($page === 'messages' ? ['messageId' => 'ID', 'dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['id' => 'ID', 'garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
 foreach ($fields as $label) echo '<th>' . h($label) . '</th>';
@@ -235,7 +236,7 @@ if ($selectable) {
 $edit = null;
 foreach ($rows as $row) if ((int)$row[array_key_first($fields)] === (int)($_GET['edit'] ?? 0)) $edit = $row;
 if (isset($schema) && allowed($user, $page . '.manage')) {
-    echo '<h2>' . ($edit ? 'Edit' : 'Add') . ' ' . h(rtrim($page, 's')) . '</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="' . h($edit[$schema['id']] ?? '') . '">';
+    echo '<h2>' . ($edit ? 'Edit' : 'Add') . ' ' . h(rtrim($page, 's')) . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="' . h($edit[$schema['id']] ?? '') . '">';
     foreach ($schema['fields'] as $key => $label) {
         $value = $edit[$key] ?? '';
         echo '<label>' . h($label) . ' ';
@@ -256,7 +257,7 @@ if (isset($schema) && allowed($user, $page . '.manage')) {
         echo '</label>';
     }
     echo '<button>Save</button></form>';
-    if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the same day names as the form above and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
+    if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post" data-batch-form>' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the day names from the single-day form and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
 } elseif ($page === 'messages' && $edit && allowed($user, 'messages.redact')) {
-    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button></form>';
+    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button></form>';
 }

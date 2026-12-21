@@ -113,7 +113,7 @@ if ($page === 'settings') {
     $roles = $portal->query('SELECT * FROM kfp_roles ORDER BY name')->fetchAll();
     $edit = null;
     foreach ($roles as $role) if ((int)$role['id'] === (int)($_GET['edit'] ?? 0) && !(int)$role['is_admin']) $edit = $role;
-    echo '<h1>Roles</h1><table><tr><th>Name</th><th>Actions</th></tr>';
+    echo '<h1>Roles</h1><table data-list><thead><tr><th>Name</th><th>Actions</th></tr></thead><tbody>';
     foreach ($roles as $role) {
         echo '<tr><td>' . h($role['name']) . '</td><td>';
         if (!(int)$role['is_admin']) echo '<a href="?page=roles&amp;edit=' . (int)$role['id'] . '">Edit</a> <form class="inline" method="post">' . csrf_field() . '<input type="hidden" name="action" value="delete_role"><input type="hidden" name="id" value="' . (int)$role['id'] . '"><button>Delete</button></form>';
@@ -121,7 +121,7 @@ if ($page === 'settings') {
         echo '</td></tr>';
     }
     $selected = $edit ? (json_decode($edit['permissions'], true) ?: []) : [];
-    echo '</table><h2>' . ($edit ? 'Edit' : 'Add') . ' role</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_role"><input type="hidden" name="id" value="' . (int)($edit['id'] ?? 0) . '"><label>Name <input name="name" maxlength="100" required value="' . h($edit['name'] ?? '') . '"></label><fieldset><legend>Permissions</legend>';
+    echo '</tbody></table><h2>' . ($edit ? 'Edit' : 'Add') . ' role</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="save_role"><input type="hidden" name="id" value="' . (int)($edit['id'] ?? 0) . '"><label>Name <input name="name" maxlength="100" required value="' . h($edit['name'] ?? '') . '"></label><fieldset><legend>Permissions</legend>';
     foreach (PERMISSIONS as $key => $label) echo '<label class="inline"><input type="checkbox" name="permissions[]" value="' . h($key) . '"' . (in_array($key, $selected, true) ? ' checked' : '') . '> ' . h($label) . '</label>';
     echo '</fieldset><button>Save role</button></form>';
 } else {
@@ -129,13 +129,13 @@ if ($page === 'settings') {
     $users = $portal->query('SELECT u.id, u.username, u.role_id, r.name AS role_name FROM kfp_users u JOIN kfp_roles r ON r.id = u.role_id ORDER BY u.username')->fetchAll();
     $edit = null;
     foreach ($users as $account) if ((int)$account['id'] === (int)($_GET['edit'] ?? 0)) $edit = $account;
-    echo '<h1>Users</h1><table><tr><th>Username</th><th>Role</th><th>Actions</th></tr>';
+    echo '<h1>Users</h1><table data-list><thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody>';
     foreach ($users as $account) {
         echo '<tr><td>' . h($account['username']) . '</td><td>' . h($account['role_name']) . '</td><td><a href="?page=users&amp;edit=' . (int)$account['id'] . '">Edit</a> ';
         if ((int)$account['id'] !== (int)$user['id']) echo '<form class="inline" method="post">' . csrf_field() . '<input type="hidden" name="action" value="delete_user"><input type="hidden" name="id" value="' . (int)$account['id'] . '"><button>Delete</button></form>';
         echo '</td></tr>';
     }
-    echo '</table><h2>' . ($edit ? 'Edit' : 'Add') . ' user</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_user"><input type="hidden" name="id" value="' . (int)($edit['id'] ?? 0) . '"><label>Username <input name="username" maxlength="100" required value="' . h($edit['username'] ?? '') . '"></label><label>Password ' . ($edit ? '(leave blank to keep)' : '') . ' <input type="password" name="password" minlength="12" autocomplete="new-password"' . ($edit ? '' : ' required') . '></label><label>Role <select name="role_id">';
+    echo '</tbody></table><h2>' . ($edit ? 'Edit' : 'Add') . ' user</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="save_user"><input type="hidden" name="id" value="' . (int)($edit['id'] ?? 0) . '"><label>Username <input name="username" maxlength="100" required value="' . h($edit['username'] ?? '') . '"></label><label>Password ' . ($edit ? '(leave blank to keep)' : '') . ' <input type="password" name="password" minlength="12" autocomplete="new-password"' . ($edit ? '' : ' required') . '></label><label>Role <select name="role_id">';
     foreach ($roles as $role) echo '<option value="' . (int)$role['id'] . '"' . ((int)$role['id'] === (int)($edit['role_id'] ?? 0) ? ' selected' : '') . '>' . h($role['name']) . '</option>';
     echo '</select></label><button>Save user</button></form>';
 }

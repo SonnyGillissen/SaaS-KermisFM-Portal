@@ -1,8 +1,223 @@
-document.addEventListener('change', (event) => {
-    if (!event.target.classList.contains('select-all')) return;
-    event.target.closest('form').querySelectorAll('input[name="ids[]"]').forEach((checkbox) => {
-        checkbox.checked = event.target.checked;
+document.querySelectorAll('table[data-list]').forEach((table) => {
+    const body = table.tBodies[0];
+    const rows = [...body.rows].filter((row) => row.cells.length > 1);
+    const columns = [...table.tHead.rows[0].cells]
+        .map((cell, index) => ({index, label: cell.textContent.trim()}))
+        .filter(({label}) => label && !['Action', 'Actions'].includes(label));
+    const toolbar = document.createElement('section');
+    toolbar.className = 'list-toolbar';
+    toolbar.setAttribute('aria-label', 'List controls');
+    const controls = document.createElement('div');
+    controls.className = 'list-controls';
+    toolbar.append(controls);
+    const field = (label, element) => {
+        const wrapper = document.createElement('label');
+        wrapper.append(document.createTextNode(label), element);
+        controls.append(wrapper);
+        return element;
+    };
+    const search = field('🔎 Search this list', document.createElement('input'));
+    search.type = 'search';
+    search.placeholder = 'Search all columns…';
+    const filters = columns.filter(({label}) => ['Type', 'Channel', 'Live', 'Day', 'Year', 'Role', 'Open'].includes(label))
+        .map((column) => {
+            const select = field(column.label, document.createElement('select'));
+            select.add(new Option('All', ''));
+            [...new Set(rows.map((row) => row.cells[column.index].textContent.trim()))]
+                .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
+                .forEach((value) => select.add(new Option(value, value)));
+            return {...column, select};
+        });
+    const order = field('↕ Order by', document.createElement('select'));
+    order.add(new Option(new URL(location.href).searchParams.get('page') === 'days' ? 'Default (newest day first)' : 'Default order', ''));
+    columns.forEach(({index, label}) => {
+        order.add(new Option(`${label} ↑ Ascending`, `${index}:asc`));
+        order.add(new Option(`${label} ↓ Descending`, `${index}:desc`));
     });
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.textContent = 'Reset filters';
+    controls.append(reset);
+    const count = document.createElement('p');
+    count.className = 'list-count';
+    count.setAttribute('role', 'status');
+    toolbar.append(count);
+    const container = table.closest('form') || table.closest('.table-wrap') || table;
+    container.before(toolbar);
+    const selectAll = table.querySelector('.select-all');
+    if (selectAll) selectAll.setAttribute('aria-label', 'Select all filtered records');
+    const syncSelection = () => {
+        if (!selectAll) return;
+        const boxes = [...body.querySelectorAll('input[name="ids[]"]')].filter((box) => !box.disabled);
+        const selected = boxes.filter((box) => box.checked).length;
+        selectAll.disabled = !boxes.length;
+        selectAll.checked = boxes.length > 0 && selected === boxes.length;
+        selectAll.indeterminate = selected > 0 && selected < boxes.length;
+    };
+    const editLinks = rows.flatMap((row) => {
+        const link = row.querySelector('a[href*="edit="]');
+        return link ? [{row, link}] : [];
+    });
+    let editSelect;
+    let editButton;
+    const apply = () => {
+        const query = search.value.trim().toLocaleLowerCase();
+        rows.forEach((row) => {
+            const text = columns.map(({index}) => row.cells[index].textContent).join(' ').toLocaleLowerCase();
+            row.hidden = !text.includes(query) || filters.some(({index, select}) => select.value && row.cells[index].textContent.trim() !== select.value);
+            row.querySelectorAll('input[name="ids[]"]').forEach((box) => {
+                box.disabled = row.hidden;
+                if (row.hidden) box.checked = false;
+            });
+        });
+        const sorted = [...rows];
+        if (order.value) {
+            const [column, direction] = order.value.split(':');
+            sorted.sort((a, b) => a.cells[column].textContent.trim().localeCompare(b.cells[column].textContent.trim(), undefined, {numeric: true, sensitivity: 'base'}) * (direction === 'asc' ? 1 : -1));
+        }
+        sorted.forEach((row) => body.append(row));
+        const visible = rows.filter((row) => !row.hidden).length;
+        count.textContent = `${visible} of ${rows.length} records`;
+        let empty = body.querySelector('[data-empty]');
+        if (!empty) {
+            empty = body.insertRow();
+            empty.dataset.empty = '';
+            const cell = empty.insertCell();
+            cell.colSpan = table.tHead.rows[0].cells.length;
+        }
+        empty.cells[0].textContent = 'No matching records.';
+        empty.hidden = visible > 0;
+        // The server-rendered empty placeholder is replaced by the filtered status.
+        [...body.rows].filter((row) => !rows.includes(row) && row !== empty).forEach((row) => { row.hidden = true; });
+        if (editSelect) {
+            editSelect.replaceChildren(new Option('Choose a record to edit', ''));
+            sorted.forEach((row) => {
+                const item = editLinks.find((entry) => entry.row === row);
+                if (item && !row.hidden) {
+                    const label = columns.slice(0, 3).map(({index}) => row.cells[index].textContent.trim()).join(' · ');
+                    editSelect.add(new Option(label, item.link.href));
+                }
+            });
+            editButton.disabled = true;
+        }
+        syncSelection();
+    };
+    search.addEventListener('input', apply);
+    filters.forEach(({select}) => select.addEventListener('change', apply));
+    order.addEventListener('change', apply);
+    reset.addEventListener('click', () => {
+        search.value = '';
+        filters.forEach(({select}) => { select.value = ''; });
+        order.value = '';
+        apply();
+    });
+    table.addEventListener('change', (event) => {
+        if (event.target === selectAll) {
+            body.querySelectorAll('input[name="ids[]"]:not(:disabled)').forEach((box) => { box.checked = selectAll.checked; });
+        }
+        syncSelection();
+    });
+    const buttons = document.createElement('div');
+    buttons.className = 'list-actions';
+    toolbar.prepend(buttons);
+    const button = (text, callback) => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.textContent = text;
+        element.addEventListener('click', callback);
+        buttons.append(element);
+        return element;
+    };
+    const dialog = document.createElement('dialog');
+    dialog.className = 'record-dialog';
+    dialog.setAttribute('aria-labelledby', 'record-dialog-title');
+    document.querySelector('main').append(dialog);
+    let opener;
+    dialog.addEventListener('close', () => {
+        dialog.replaceChildren();
+        if (opener?.isConnected) opener.focus();
+    });
+    const showForm = (form, title) => {
+        const heading = document.createElement('h2');
+        heading.id = 'record-dialog-title';
+        heading.textContent = title;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'dialog-close';
+        close.textContent = '✕ Close';
+        close.addEventListener('click', () => dialog.close());
+        dialog.replaceChildren(close, heading, form);
+        dialog.showModal();
+    };
+    const localForm = document.querySelector('form[data-record-form]');
+    const localTitle = localForm?.previousElementSibling?.textContent;
+    localForm?.previousElementSibling?.remove();
+    localForm?.remove();
+    const batchForm = document.querySelector('form[data-batch-form]');
+    batchForm?.previousElementSibling?.remove();
+    batchForm?.remove();
+    const openRemote = async (url, source) => {
+        opener = source;
+        source.disabled = true;
+        try {
+            const response = await fetch(url);
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const form = doc.querySelector('form[data-record-form]');
+            if (!response.ok || !form) throw new Error('Unable to open this form. Refresh the page and check your permissions.');
+            form.setAttribute('action', url);
+            showForm(form, form.previousElementSibling.textContent);
+        } catch (error) {
+            count.textContent = error.message;
+        } finally {
+            source.disabled = false;
+        }
+    };
+    const baseUrl = new URL(location.href);
+    baseUrl.searchParams.delete('edit');
+    if (localForm && localForm.elements.namedItem('action').value !== 'redact') {
+        button('＋ Add', (event) => openRemote(baseUrl.href, event.currentTarget));
+    }
+    if (batchForm) button('＋ Add multiple days', (event) => {
+        opener = event.currentTarget;
+        showForm(batchForm, 'Add multiple days');
+    });
+    if (editLinks.length) {
+        editSelect = document.createElement('select');
+        editSelect.setAttribute('aria-label', 'Record to edit');
+        buttons.append(editSelect);
+        editButton = button('✎ Edit', (event) => openRemote(editSelect.value, event.currentTarget));
+        editSelect.addEventListener('change', () => { editButton.disabled = !editSelect.value; });
+        editLinks.forEach(({link}) => link.addEventListener('click', (event) => {
+            event.preventDefault();
+            openRemote(link.href, link);
+        }));
+    }
+    dialog.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        const submit = event.submitter;
+        if (submit) submit.disabled = true;
+        dialog.querySelector('.error')?.remove();
+        try {
+            const response = await fetch(form.getAttribute('action') || location.href, {method: 'POST', body: new FormData(form)});
+            if (response.redirected) {
+                location.assign(response.url);
+                return;
+            }
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            throw new Error(doc.querySelector('.error')?.textContent || 'Unable to save. Refresh the page and try again.');
+        } catch (error) {
+            const notice = document.createElement('p');
+            notice.className = 'error';
+            notice.setAttribute('role', 'alert');
+            notice.textContent = error.message;
+            form.before(notice);
+        } finally {
+            if (submit) submit.disabled = false;
+        }
+    });
+    apply();
+    if (baseUrl.href !== location.href && localForm) showForm(localForm, localTitle);
 });
 
 document.addEventListener('click', (event) => {
