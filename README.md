@@ -47,8 +47,20 @@ portal database and its corresponding `config.php` together.
 
 ## Operations
 
+Each list has a search field, relevant category filters, and ascending/descending
+ordering options. Search and filters combine; use **Reset filters** to restore
+the full list and its default order. Days default to newest start date first.
+These controls require JavaScript.
+
+Use **Add** or choose a record and press **Edit** above the list to open a
+modal form. Row edit links open the same modal. Close with the close button or
+Escape; keyboard focus stays inside the modal and returns to its opener on
+close. Validation errors preserve the entered values for correction.
+
 Select one or more rows and use the relevant action; the header checkbox
-selects all displayed rows. Bulk actions support up to 500 records at a time.
+selects only the rows matching the current filters. Changing filters clears
+selections on hidden rows, which are excluded from bulk submissions.
+Bulk actions support up to 500 records at a time.
 Day configuration supports batch add, update and delete. Batch add accepts one
 comma-separated day per line in the format shown in the form. Batch update
 changes only filled fields. Dates and times are stored as entered, without
