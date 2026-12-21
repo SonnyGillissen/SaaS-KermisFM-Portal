@@ -12,6 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
         if ($page === 'settings' && $action === 'save_branding') {
             $source = input('logo_source');
             $logoUrl = input('logo_url');
+            $brandTitle = input('brand_title');
+            $titleLength = preg_match_all('/./us', $brandTitle);
+            if ($brandTitle === '' || $titleLength === false || $titleLength > 100) throw new RuntimeException('Enter a header title of up to 100 characters.');
             if (!in_array($source, ['default', 'url', 'upload'], true)) throw new RuntimeException('Select a valid header logo source.');
             if ($logoUrl !== '' || $source === 'url') validate_logo_url($logoUrl);
             $previousLogo = setting($portal, 'logo_upload');
@@ -25,6 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             save_setting($portal, 'logo_source', $source);
             save_setting($portal, 'logo_url', $logoUrl);
             save_setting($portal, 'logo_upload', $upload);
+            save_setting($portal, 'brand_title', $brandTitle);
+            save_setting($portal, 'hide_brand_title', !empty($_POST['hide_brand_title']) ? '1' : '0');
+            save_setting($portal, 'hide_portal_label', !empty($_POST['hide_portal_label']) ? '1' : '0');
             $portal->commit();
             if ($newLogo !== '') remove_logo_upload($previousLogo);
             $newLogo = '';
@@ -134,6 +140,8 @@ if ($page === 'settings') {
     echo '</select></label><label>Image URL (HTTPS) <input type="url" name="logo_url" maxlength="2000" value="' . h(setting($portal, 'logo_url')) . '"></label><label>Upload image <input type="file" name="logo_file" accept="image/png,image/jpeg,image/gif,image/webp"></label><p>Choose an image URL or upload a PNG, JPEG, GIF or WebP up to 2 MB and 4096 by 4096 pixels. Leave the file empty to keep your saved upload. Select the default portal icon to reset the header. Remote images are loaded by visitors directly from the image host.</p>';
     $savedLogo = setting($portal, 'logo_upload');
     if ($savedLogo !== '') echo '<p>Saved upload: <img class="header-logo" src="' . h($savedLogo) . '" alt="Saved header logo"></p>';
+    $brandTitle = setting($portal, 'brand_title');
+    echo '<label>Header title <input name="brand_title" maxlength="100" required value="' . h($brandTitle !== '' ? $brandTitle : 'Kermis FM') . '"></label><label class="inline"><input type="checkbox" name="hide_brand_title" value="1"' . (setting($portal, 'hide_brand_title') === '1' ? ' checked' : '') . '> Hide title beside the logo</label><label class="inline"><input type="checkbox" name="hide_portal_label" value="1"' . (setting($portal, 'hide_portal_label') === '1' ? ' checked' : '') . '> Hide PORTAL label</label><p>The title also appears in the browser tab, even when hidden beside the logo.</p>';
     echo '<button>Save header logo</button></form>';
     $config = json_decode(setting($portal, 'broadcast_db'), true) ?: [];
     echo '<h2>Integration settings</h2><p>Credentials are stored in the portal database. Leave passwords blank to keep existing values.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_settings"><h2>Broadcast database</h2>';

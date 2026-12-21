@@ -118,12 +118,20 @@ function input(string $name): string {
 function layout_start(string $title): void {
     global $portal;
     $logo = icon('wheel');
+    $brandTitle = 'Kermis FM';
+    $hideTitle = false;
+    $hidePortal = false;
     if (isset($portal) && $portal instanceof PDO) {
+        $savedTitle = setting($portal, 'brand_title');
+        if ($savedTitle !== '') $brandTitle = $savedTitle;
+        $hideTitle = setting($portal, 'hide_brand_title') === '1';
+        $hidePortal = setting($portal, 'hide_portal_label') === '1';
         $source = setting($portal, 'logo_source');
         $image = $source === 'url' ? setting($portal, 'logo_url') : ($source === 'upload' ? setting($portal, 'logo_upload') : '');
-        if ($image !== '') $logo = '<img class="header-logo" src="' . h($image) . '" alt="">';
+        if ($image !== '') $logo = '<img class="header-logo" src="' . h($image) . '" alt="' . ($hideTitle ? h($brandTitle) : '') . '">';
     }
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body>' . icon_sprite() . '<header><strong>' . $logo . ' Kermis FM <small>PORTAL</small></strong>';
+    $accessibleTitle = $hideTitle ? ' aria-label="' . h($brandTitle) . '"' : '';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - ' . h($brandTitle) . '</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body>' . icon_sprite() . '<header><strong' . $accessibleTitle . '>' . $logo . ($hideTitle ? '' : ' ' . h($brandTitle)) . ($hidePortal ? '' : ' <small>PORTAL</small>') . '</strong>';
 }
 function layout_end(): void {
     echo '</main></body></html>';
