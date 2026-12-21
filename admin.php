@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 defined('KFP_APP') || exit;
+require_once __DIR__ . '/api.php';
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
@@ -14,22 +15,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             $url = input('api_url');
             $path = input('message_path');
             if ($url !== '') {
-                $parts = parse_url($url);
-                if (!$parts || strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
-                    throw new RuntimeException('The push endpoint must be an HTTPS URL without embedded credentials or a fragment.');
-                }
+                api_https_url($url);
                 if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) || strlen($path) > 200) {
                     throw new RuntimeException('Enter a JSON message field path such as notification.message.');
                 }
             }
-            $token = (string)($_POST['api_token'] ?? '');
-            if ($token === '' && empty($_POST['clear_api_token'])) $token = setting($portal, 'api_token');
-            if (strpbrk($token, "\r\n") !== false) throw new RuntimeException('Invalid API token.');
+            $auth = api_auth_settings($portal);
+            foreach (['api_auth_type', 'api_key_header', 'oauth_token_url', 'oauth_client_id', 'oauth_scope', 'oauth_method'] as $name) {
+                $auth[$name] = input($name);
+            }
+            foreach (['api_token', 'api_key', 'oauth_client_secret'] as $name) {
+                $value = is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
+                if (!empty($_POST['clear_' . $name])) $auth[$name] = '';
+                elseif ($value !== '') $auth[$name] = $value;
+            }
+            api_validate_auth($auth);
             $portal->beginTransaction();
             save_setting($portal, 'broadcast_db', json_encode($config, JSON_THROW_ON_ERROR));
             save_setting($portal, 'api_url', $url);
             save_setting($portal, 'message_path', $path);
-            save_setting($portal, 'api_token', $token);
+            foreach ($auth as $name => $value) save_setting($portal, $name, $value);
             $portal->commit();
         } elseif ($page === 'roles' && $action === 'save_role') {
             $id = (int)input('id');
@@ -107,8 +112,18 @@ if ($page === 'settings') {
     echo '<label class="inline"><input type="checkbox" name="clear_db_password" value="1"> Use an empty database password</label>';
     echo '<h2>Push API</h2><label>HTTPS endpoint <input type="url" name="api_url" value="' . h(setting($portal, 'api_url')) . '"></label>';
     echo '<label>Message JSON field path <input name="message_path" value="' . h(setting($portal, 'message_path') ?: 'message') . '"></label>';
-    echo '<label>Authorization credential (optional) <input type="password" name="api_token" autocomplete="new-password"></label>';
-    echo '<label class="inline"><input type="checkbox" name="clear_api_token" value="1"> Clear authorization credential</label><button>Save settings</button></form>';
+    $auth = api_auth_settings($portal);
+    echo '<label>Authentication <select name="api_auth_type" id="api-auth-type">';
+    foreach (['none' => 'None', 'api_key' => 'API key', 'oauth' => 'OAuth 2.0 (client credentials)', 'bearer' => 'Static ******'] as $value => $label) {
+        echo '<option value="' . h($value) . '"' . ($auth['api_auth_type'] === $value ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    echo '</select></label><p>Leave secret fields blank to keep saved values. Clear a secret only when it is no longer needed.</p>';
+    echo '<fieldset data-auth-mode="api_key"><legend>API key</legend><label>Header name <input name="api_key_header" value="' . h($auth['api_key_header']) . '" maxlength="100"></label><label>API key value <input type="password" name="api_key" autocomplete="new-password"></label><label class="inline"><input type="checkbox" name="clear_api_key" value="1"> Clear saved API key</label><p>The key value is sent exactly as entered, without a prefix.</p></fieldset>';
+    echo '<fieldset data-auth-mode="oauth"><legend>OAuth client credentials</legend><label>Token endpoint (HTTPS) <input type="url" name="oauth_token_url" value="' . h($auth['oauth_token_url']) . '"></label><label>Client ID <input name="oauth_client_id" value="' . h($auth['oauth_client_id']) . '"></label><label>Client secret <input type="password" name="oauth_client_secret" autocomplete="new-password"></label><label class="inline"><input type="checkbox" name="clear_oauth_client_secret" value="1"> Clear saved client secret</label><label>Scope <input name="oauth_scope" value="' . h($auth['oauth_scope']) . '"></label><label>Credential placement <select name="oauth_method">';
+    foreach (['body' => 'Form body: client_id, client_secret and scope (default)', 'basic' => 'Basic header: client ID and secret; scope in form body'] as $value => $label) {
+        echo '<option value="' . h($value) . '"' . ($auth['oauth_method'] === $value ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    echo '</select></label></fieldset><fieldset data-auth-mode="bearer"><legend>Static bearer</legend><label>Authorization credential (optional) <input type="password" name="api_token" autocomplete="new-password"></label><label class="inline"><input type="checkbox" name="clear_api_token" value="1"> Clear authorization credential</label></fieldset><button>Save settings</button></form>';
 } elseif ($page === 'roles') {
     $roles = $portal->query('SELECT * FROM kfp_roles ORDER BY name')->fetchAll();
     $edit = null;

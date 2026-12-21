@@ -1,3 +1,14 @@
+const authType = document.getElementById('api-auth-type');
+if (authType) {
+    const showAuthFields = () => {
+        document.querySelectorAll('[data-auth-mode]').forEach((fieldset) => {
+            fieldset.hidden = fieldset.dataset.authMode !== authType.value;
+        });
+    };
+    authType.addEventListener('change', showAuthFields);
+    showAuthFields();
+}
+
 document.querySelectorAll('table[data-list]').forEach((table) => {
     const body = table.tBodies[0];
     const rows = [...body.rows].filter((row) => row.cells.length > 1);

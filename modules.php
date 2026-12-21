@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 defined('KFP_APP') || exit;
+require_once __DIR__ . '/api.php';
 
 function day_datetime(string $value): string {
     $value = str_replace('T', ' ', $value);
@@ -44,11 +45,11 @@ try {
             $path = setting($portal, 'message_path');
             if ($message === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
             if (!$url || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path)) throw new RuntimeException('An administrator must configure the push endpoint and message field.');
+            api_https_url($url);
             $payload = $message;
             foreach (array_reverse(explode('.', $path)) as $key) $payload = [$key => $payload];
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
-            $token = setting($portal, 'api_token');
-            if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
+            $headers = array_merge($headers, api_auth_headers(api_auth_settings($portal)));
             $curl = curl_init($url);
             curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR), CURLOPT_HTTPHEADER => $headers, CURLOPT_WRITEFUNCTION => static fn($handle, $data) => strlen($data), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
             $result = curl_exec($curl);
