@@ -21,6 +21,7 @@ const PERMISSIONS = [
     'days.manage' => 'Manage days',
     'messages.view' => 'View messages',
     'messages.redact' => 'Redact messages',
+    'messages.delete' => 'Delete messages',
     'parking.view' => 'View parking',
     'parking.manage' => 'Set parking status',
     'push.send' => 'Send push notifications',

@@ -163,6 +163,11 @@ try {
             if (strlen($text) > 65535) throw new RuntimeException('Message is too long.');
             $stmt = $broadcast->prepare('UPDATE messages SET messageText = ? WHERE messageId = ?');
             $stmt->execute([$text, positive_id(input('id'))]);
+        } elseif ($page === 'messages' && $action === 'delete') {
+            require_permission($user, 'messages.delete');
+            $ids = id_list($_POST['ids'] ?? []);
+            $stmt = $broadcast->prepare('DELETE FROM messages WHERE messageId IN (' . placeholders($ids) . ')');
+            $stmt->execute($ids);
         } else {
             throw new RuntimeException('Invalid action.');
         }
@@ -198,7 +203,7 @@ try {
 }
 $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day configuration', 'messages' => 'Messages', 'parking' => 'Parking garages'];
 echo '<h1>' . h($titles[$page]) . '</h1>';
-$selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage'));
+$selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage')) || ($page === 'messages' && allowed($user, 'messages.delete'));
 if ($selectable) echo '<form method="post">' . csrf_field();
 echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
@@ -231,6 +236,7 @@ if ($selectable) {
     if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button name="action" value="live"><span aria-hidden="true">🔴</span> Go live</button><button name="action" value="offline"><span aria-hidden="true">⏹️</span> Go offline</button>';
     if ($page === 'parking') echo '<button name="action" value="open"><span aria-hidden="true">🟢</span> Set open</button><button name="action" value="closed"><span aria-hidden="true">🔴</span> Set closed</button>';
     if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger" name="action" value="delete">Delete selected</button>';
+    if ($page === 'messages') echo '<button class="danger" name="action" value="delete">Delete selected messages</button>';
     echo '</div>';
     if ($page === 'days') {
         echo '<fieldset><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
