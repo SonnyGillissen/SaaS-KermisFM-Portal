@@ -9,6 +9,13 @@ const icon = (name) => {
     return svg;
 };
 
+const requestError = (response, fallback) => {
+    if (response.status !== 429) return new Error(fallback);
+    const retry = response.headers.get('Retry-After');
+    const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry) - Date.now()) / 1000);
+    return new Error(`The hosting server is rate-limiting requests (HTTP 429). ${seconds > 0 ? `Wait ${seconds} seconds` : 'Wait a moment'} before trying again. No automatic retry will be made.`);
+};
+
 const authType = document.getElementById('api-auth-type');
 if (authType) {
     const showAuthFields = () => {
@@ -50,6 +57,7 @@ if (menuToggle) {
 }
 
 document.querySelectorAll('table[data-list]').forEach((table) => {
+    const serverList = table.hasAttribute('data-message-list');
     const isDays = new URL(location.href).searchParams.get('page') === 'days';
     const currentYear = String(new Date().getFullYear());
     const body = table.tBodies[0];
@@ -57,13 +65,13 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const columns = [...table.tHead.rows[0].cells]
         .map((cell, index) => ({index, label: cell.textContent.trim()}))
         .filter(({label}) => label && !['Action', 'Actions'].includes(label));
-    const toolbar = document.createElement('section');
-    toolbar.className = 'list-toolbar';
+    const toolbar = serverList ? document.querySelector('[data-message-controls]') : document.createElement('section');
+    toolbar.className = 'list-toolbar enhanced-controls';
     toolbar.setAttribute('aria-label', 'List controls');
-    const controls = document.createElement('div');
+    const controls = serverList ? toolbar.querySelector('.list-controls') : document.createElement('div');
     controls.className = 'list-controls';
-    controls.id = 'list-filters';
-    toolbar.append(controls);
+    controls.id = serverList ? 'message-filters' : 'list-filters';
+    if (!serverList) toolbar.append(controls);
     const filterToggle = document.createElement('button');
     filterToggle.type = 'button';
     filterToggle.className = 'filter-toggle';
@@ -83,10 +91,10 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         controls.append(wrapper);
         return element;
     };
-    const search = field('Search this list', document.createElement('input'), 'search');
+    const search = serverList ? controls.querySelector('[name="q"]') : field('Search this list', document.createElement('input'), 'search');
     search.type = 'search';
     search.placeholder = 'Search all columns…';
-    const filters = columns.filter(({label}) => ['Type', 'Channel', 'Live', 'Day', 'Year', 'Role', 'Open'].includes(label))
+    const filters = columns.filter(({label}) => !serverList && ['Type', 'Channel', 'Live', 'Day', 'Year', 'Role', 'Open'].includes(label))
         .map((column) => {
             const select = field(column.label, document.createElement('select'));
             select.add(new Option('All', ''));
@@ -99,20 +107,22 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             select.value = defaultValue;
             return {...column, select, defaultValue};
         });
-    const order = field('Order by', document.createElement('select'), 'sort');
-    order.add(new Option(isDays ? 'Default (day name ascending)' : 'Default order', ''));
-    columns.forEach(({index, label}) => {
-        order.add(new Option(`${label} Ascending`, `${index}:asc`));
-        order.add(new Option(`${label} Descending`, `${index}:desc`));
-    });
+    const order = serverList ? controls.querySelector('[name="order"]') : field('Order by', document.createElement('select'), 'sort');
+    if (!serverList) {
+        order.add(new Option(isDays ? 'Default (day name ascending)' : 'Default order', ''));
+        columns.forEach(({index, label}) => {
+            order.add(new Option(`${label} Ascending`, `${index}:asc`));
+            order.add(new Option(`${label} Descending`, `${index}:desc`));
+        });
+    }
     const dayColumn = isDays ? columns.find(({label}) => label === 'Day') : null;
     const defaultOrder = dayColumn ? `${dayColumn.index}:asc` : '';
-    order.value = defaultOrder;
+    if (!serverList) order.value = defaultOrder;
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.textContent = 'Reset filters';
-    controls.append(reset);
-    const count = document.createElement('p');
+    if (!serverList) controls.append(reset);
+    const count = serverList ? toolbar.querySelector('[data-message-count]') : document.createElement('p');
     count.className = 'list-count';
     count.setAttribute('role', 'status');
     toolbar.append(count);
@@ -136,15 +146,16 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     next.type = 'button';
     next.append('Next ', icon('right'));
     pagination.append(sizeLabel, previous, pageStatus, next);
-    (table.closest('.table-wrap') || table).after(pagination);
+    if (!serverList) (table.closest('.table-wrap') || table).after(pagination);
     const selectAll = table.querySelector('.select-all');
     let selectionCount;
     let batchUpdateButton;
     if (selectAll) {
-        selectAll.setAttribute('aria-label', 'Select all filtered records (all pages)');
+        const selectionLabel = serverList ? 'Select all messages on this page' : 'Select all filtered records (all pages)';
+        selectAll.setAttribute('aria-label', selectionLabel);
         const caption = document.createElement('span');
         caption.className = 'mobile-selection-label';
-        caption.textContent = ' Select all filtered records (all pages)';
+        caption.textContent = ' ' + selectionLabel;
         selectAll.after(caption);
         selectionCount = document.createElement('p');
         selectionCount.className = 'list-count';
@@ -177,7 +188,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         selectAll.disabled = !boxes.length;
         selectAll.checked = boxes.length > 0 && selected === boxes.length;
         selectAll.indeterminate = selected > 0 && selected < boxes.length;
-        selectionCount.textContent = `${selected} selected across all pages. Select all includes every filtered record (up to 500 per action).`;
+        selectionCount.textContent = serverList ? `${selected} selected on this page. Selection resets when navigating or applying filters.` : `${selected} selected across all pages. Select all includes every filtered record (up to 500 per action).`;
     };
     const editLinks = rows.flatMap((row) => {
         const link = row.querySelector('a[href*="edit="]');
@@ -188,6 +199,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const apply = () => {
         const query = search.value.trim().toLocaleLowerCase();
         const matching = new Set(rows.filter((row) => {
+            if (serverList) return true;
             const text = columns.map(({index}) => row.cells[index].textContent).join(' ').toLocaleLowerCase();
             return text.includes(query) && !filters.some(({index, select}) => select.value && row.cells[index].textContent.trim() !== select.value);
         }));
@@ -198,7 +210,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             });
         });
         const sorted = [...rows];
-        if (order.value) {
+        if (!serverList && order.value) {
             const [column, direction] = order.value.split(':');
             sorted.sort((a, b) => a.cells[column].textContent.trim().localeCompare(b.cells[column].textContent.trim(), undefined, {numeric: true, sensitivity: 'base'}) * (direction === 'asc' ? 1 : -1));
         }
@@ -207,9 +219,9 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         const pages = Math.max(1, Math.ceil(filtered.length / Number(pageSize.value)));
         currentPage = Math.min(currentPage, pages);
         const start = (currentPage - 1) * Number(pageSize.value);
-        const pageRows = new Set(filtered.slice(start, start + Number(pageSize.value)));
+        const pageRows = new Set(serverList ? filtered : filtered.slice(start, start + Number(pageSize.value)));
         rows.forEach((row) => { row.hidden = !pageRows.has(row); });
-        count.textContent = `${filtered.length} of ${rows.length} records`;
+        if (!serverList) count.textContent = `${filtered.length} of ${rows.length} records`;
         pageStatus.textContent = `Page ${currentPage} of ${pages} · Showing ${filtered.length ? start + 1 : 0}–${start + pageRows.size} of ${filtered.length}`;
         previous.disabled = currentPage === 1;
         next.disabled = currentPage === pages;
@@ -241,18 +253,20 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         currentPage = 1;
         apply();
     };
-    previous.addEventListener('click', () => { currentPage--; apply(); });
-    next.addEventListener('click', () => { currentPage++; apply(); });
-    pageSize.addEventListener('change', firstPage);
-    search.addEventListener('input', firstPage);
-    filters.forEach(({select}) => select.addEventListener('change', firstPage));
-    order.addEventListener('change', firstPage);
-    reset.addEventListener('click', () => {
-        search.value = '';
-        filters.forEach(({select, defaultValue}) => { select.value = defaultValue; });
-        order.value = defaultOrder;
-        firstPage();
-    });
+    if (!serverList) {
+        previous.addEventListener('click', () => { currentPage--; apply(); });
+        next.addEventListener('click', () => { currentPage++; apply(); });
+        pageSize.addEventListener('change', firstPage);
+        search.addEventListener('input', firstPage);
+        filters.forEach(({select}) => select.addEventListener('change', firstPage));
+        order.addEventListener('change', firstPage);
+        reset.addEventListener('click', () => {
+            search.value = '';
+            filters.forEach(({select, defaultValue}) => { select.value = defaultValue; });
+            order.value = defaultOrder;
+            firstPage();
+        });
+    }
     table.addEventListener('change', (event) => {
         if (event.target === selectAll) {
             body.querySelectorAll('input[name="ids[]"]:not(:disabled)').forEach((box) => { box.checked = selectAll.checked; });
@@ -301,11 +315,17 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const batchUpdate = document.querySelector('[data-batch-update]');
     const batchUpdateListForm = batchUpdate?.closest('form');
     batchUpdate?.remove();
+    let openingForm = false;
     const openRemote = async (url, source) => {
+        if (openingForm) return;
+        openingForm = true;
         opener = source;
         source.disabled = true;
         try {
-            const response = await fetch(url);
+            const requestUrl = new URL(url, location.href);
+            if (serverList) requestUrl.searchParams.set('form_only', '1');
+            const response = await fetch(requestUrl);
+            if (!response.ok) throw requestError(response, 'Unable to open this form. Refresh the page and check your permissions.');
             const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
             const form = doc.querySelector('form[data-record-form]');
             if (!response.ok || !form) throw new Error('Unable to open this form. Refresh the page and check your permissions.');
@@ -314,6 +334,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         } catch (error) {
             count.textContent = error.message;
         } finally {
+            openingForm = false;
             source.disabled = false;
         }
     };
@@ -364,13 +385,21 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     dialog.addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.target;
+        if (form.dataset.submitting) return;
+        form.dataset.submitting = 'true';
         const submit = event.submitter;
         const data = new FormData(form);
         if (submit?.name) data.append(submit.name, submit.value);
         if (submit) submit.disabled = true;
         dialog.querySelector('.error')?.remove();
         try {
-            const response = await fetch(form.getAttribute('action') || location.href, {method: 'POST', body: data});
+            const response = await fetch(form.getAttribute('action') || location.href, {method: 'POST', body: data, headers: serverList ? {Accept: 'application/json'} : {}});
+            if (response.status === 429) throw requestError(response);
+            if (serverList && response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
+                const result = await response.json();
+                location.assign(result.redirect);
+                return;
+            }
             if (response.redirected) {
                 location.assign(response.url);
                 return;
@@ -384,6 +413,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             notice.textContent = error.message;
             form.before(notice);
         } finally {
+            delete form.dataset.submitting;
             if (submit) submit.disabled = false;
         }
     });

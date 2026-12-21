@@ -62,6 +62,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect();
     }
 }
+if ($page === 'messages' && (($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['form_only'] ?? '') === '1') || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json'))) {
+    if (!$user) {
+        http_response_code(401);
+        exit('<p class="error">Your session has expired. Sign in again.</p>');
+    }
+    require __DIR__ . '/modules.php';
+    exit;
+}
 layout_start('Portal');
 if ($user) {
     echo '<button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-navigation" hidden>' . icon('menu') . ' Menu</button><nav id="main-navigation" aria-label="Main navigation"><a href="index.php">' . icon('home') . ' Home</a>';

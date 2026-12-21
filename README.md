@@ -66,9 +66,15 @@ the default filters and order. Days default to the current year and ascending
 day-name order (1, 2, ... 10). Select **All** in the Year filter to see other years.
 Lists show 25 records per page, with options for 50 or 100. Use **Previous**
 and **Next** to browse; filtering, searching and ordering cover the full list,
-not just the current page, and reset pagination to the first page. These controls
-require JavaScript; without it, all records remain visible. Pagination is
-client-side: records are still loaded from the database together.
+not just the current page, and reset pagination to the first page.
+Messages use database-side pagination: only the requested 25, 50 or 100 messages
+are loaded. Search and ordering are applied to all messages when you press
+**Apply**, rather than sending a request on every keystroke. These message
+controls also work without JavaScript. Other lists use client-side pagination
+and load their records together; without JavaScript, those lists show all records.
+For large message tables, ask the broadcast database administrator to check an
+index on `(dateSent, messageId)`; the portal does not modify the broadcast schema.
+Text searches use literal substring matching and may still scan the table.
 
 On mobile, use **Menu** to open navigation and sign-out controls. Lists become
 labeled cards, and **Filters & ordering** expands the search/filter controls.
@@ -83,8 +89,10 @@ Escape; keyboard focus stays inside the modal and returns to its opener on
 close. Validation errors preserve the entered values for correction.
 
 Select one or more rows and use the relevant action; the header checkbox
-selects only the rows matching the current filters, across **all pages**.
-Moving between pages preserves selections. Changing filters clears selections
+selects rows matching the current filters within the selection scope below.
+On Messages, selection and **Select all** apply only to the current page and
+reset when navigating or applying filters. Other lists preserve selection
+between pages. Changing filters clears selections
 on records that no longer match, which are excluded from bulk submissions.
 Bulk actions support up to 500 records at a time.
 Day configuration supports batch add, update and delete. Batch add accepts one
@@ -94,6 +102,10 @@ only filled fields. Without JavaScript, the update fields remain below the list.
 Dates and times are stored as entered, without
 timezone conversion. Message redaction edits the `messageText` field; sender
 and contact details are not altered.
+Message editors retrieve only the requested message. Saving a message in its
+modal returns a small acknowledgement before reloading the list, avoiding a
+second full list retrieval in the background. Duplicate in-flight modal
+requests are blocked.
 Use the trash icon on a message row/card or in its edit modal to
 delete that message without selecting rows. Bulk deletion remains available.
 Message deletion permanently removes messages, including sender
@@ -101,6 +113,12 @@ and contact details, after confirmation. Grant **View messages** and the separat
 **Delete messages** permission to enable it; **Redact messages** alone does not
 permit deletion. Administrators have both permissions automatically. Existing
 custom roles must explicitly be granted the new delete permission.
+
+If the hosting server returns HTTP 429 for a modal request, the portal displays
+a rate-limit notice and the `Retry-After` delay when provided; it does not
+automatically retry. A hosting/proxy rate limit can also block the initial page
+before PHP runs. If it persists after reducing message retrieval, review the
+hosting access/error logs and rate-limit configuration with the provider.
 
 Channel deletion is rejected by MySQL while streams or schedules reference the
 channel. Resolve those references in the broadcast system first.

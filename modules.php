@@ -2,6 +2,7 @@
 declare(strict_types=1);
 defined('KFP_APP') || exit;
 require_once __DIR__ . '/api.php';
+require_once __DIR__ . '/messages.php';
 
 function day_datetime(string $value): string {
     $value = str_replace('T', ' ', $value);
@@ -175,6 +176,11 @@ try {
             throw new RuntimeException('Invalid action.');
         }
         flash($page === 'push' ? 'Push notification sent.' : 'Changes saved.');
+        if ($page === 'messages' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
+            header('Content-Type: application/json');
+            echo json_encode(['redirect' => 'index.php?page=messages'], JSON_THROW_ON_ERROR);
+            return;
+        }
         redirect($page);
     }
 } catch (Throwable $e) {
@@ -182,36 +188,51 @@ try {
     error_log(get_class($e) . ': ' . $e->getMessage());
     $error = $e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Operation failed. Check the integration settings and whether records are in use.';
 }
-if ($error) echo '<p class="error">' . h($error) . '</p>';
+if ($error) {
+    echo '<p class="error">' . h($error) . '</p>';
+    if ($page === 'messages' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') return;
+}
 if ($page === 'push') {
     echo '<h1>Send push notification</h1><p>The title and message are required and sent to the configured endpoint.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title <input name="title" maxlength="200" required value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><button>Send notification</button></form>';
     return;
 }
 if (!$broadcast) return;
 try {
+    $messageEdit = null;
+    if ($page === 'messages' && isset($_GET['edit']) && allowed($user, 'messages.redact')) {
+        $messageEdit = message_edit_record($broadcast, is_string($_GET['edit']) ? $_GET['edit'] : '');
+    }
+    if ($page === 'messages' && ($_GET['form_only'] ?? '') === '1') {
+        require_permission($user, 'messages.redact');
+        if (!$messageEdit) throw new RuntimeException('Select a message to edit.');
+        message_edit_form($messageEdit, allowed($user, 'messages.delete'));
+        return;
+    }
     if (isset($schemas[$page])) {
         $schema = $schemas[$page];
         $order = $page === 'days' ? 'CAST(`dayName` AS UNSIGNED) ASC, `dayName` ASC, `dayId` ASC' : "`{$schema['id']}`";
         $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY $order")->fetchAll();
     } elseif ($page === 'messages') {
-        $rows = $broadcast->query('SELECT messageId, dateSent, senderName, emailAddress, phoneNumber, messageText FROM messages ORDER BY dateSent DESC')->fetchAll();
+        $messageList = message_list($broadcast, $_GET);
+        $rows = $messageList['rows'];
     } else {
         $rows = $broadcast->query('SELECT id, garageName, `open`, capacity, vacantSpaces FROM parkingData ORDER BY garageName')->fetchAll();
     }
     $channels = $page === 'streams' ? $broadcast->query('SELECT channelId, channelName FROM channels ORDER BY channelName')->fetchAll() : [];
 } catch (Throwable $e) {
     error_log((string)$e);
-    echo '<p class="error">Unable to load records. Check the broadcast database schema.</p>';
+    echo '<p class="error">' . h($e instanceof RuntimeException && !($e instanceof PDOException) ? $e->getMessage() : 'Unable to load records. Check the broadcast database schema.') . '</p>';
     return;
 }
 $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day configuration', 'messages' => 'Messages', 'parking' => 'Parking garages'];
 echo '<h1>' . h($titles[$page]) . '</h1>';
+if ($page === 'messages') message_list_controls($messageList);
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage')) || ($page === 'messages' && allowed($user, 'messages.delete'));
 if ($selectable) echo '<form method="post">' . csrf_field();
-echo '<p class="table-hint">' . icon('left') . ' Scroll to see all columns ' . icon('right') . '</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
+echo '<p class="table-hint">' . icon('left') . ' Scroll to see all columns ' . icon('right') . '</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' data-message-list class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
 $idField = $schema['id'] ?? ($page === 'messages' ? 'messageId' : 'id');
-$fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? ['dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
+$fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? MESSAGE_COLUMNS : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
 foreach ($fields as $key => $label) echo '<th' . ($page === 'messages' ? ' class="message-' . h($key) . '"' : '') . '>' . h($label) . '</th>';
 $canEdit = (isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'));
 $canDeleteMessage = $page === 'messages' && allowed($user, 'messages.delete');
@@ -233,7 +254,7 @@ foreach ($rows as $row) {
     }
     if ($canEdit || $canDeleteMessage) {
         echo '<td class="record-actions"><div class="row-actions">';
-        if ($canEdit) echo '<a class="icon-button" href="?page=' . h($page) . '&amp;edit=' . $id . '" aria-label="Edit record ' . $id . '" title="Edit">' . icon('edit') . '</a>';
+        if ($canEdit) echo '<a class="icon-button" href="' . h($page === 'messages' ? message_list_url($messageList, ['edit' => $id]) : '?page=' . $page . '&edit=' . $id) . '" aria-label="Edit record ' . $id . '" title="Edit">' . icon('edit') . '</a>';
         if ($canDeleteMessage) echo '<button class="danger icon-button" name="delete_message" value="' . $id . '" aria-label="Delete message ' . $id . '" title="Delete message">' . icon('delete') . '</button>';
         echo '</div></td>';
     }
@@ -255,8 +276,9 @@ if ($selectable) {
     }
     echo '</form>';
 }
-$edit = null;
+$edit = $messageEdit;
 foreach ($rows as $row) if ((int)$row[$idField] === (int)($_GET['edit'] ?? 0)) $edit = $row;
+if ($page === 'messages') message_list_pagination($messageList);
 if (isset($schema) && allowed($user, $page . '.manage')) {
     echo '<h2>' . ($edit ? 'Edit' : 'Add') . ' ' . h(rtrim($page, 's')) . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="' . h($edit[$schema['id']] ?? '') . '">';
     foreach ($schema['fields'] as $key => $label) {
@@ -281,7 +303,5 @@ if (isset($schema) && allowed($user, $page . '.manage')) {
     echo '<button>Save</button></form>';
     if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post" data-batch-form>' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the day names from the single-day form and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
 } elseif ($page === 'messages' && $edit && allowed($user, 'messages.redact')) {
-    echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button>';
-    if ($canDeleteMessage) echo '<button class="danger icon-button" name="delete_message" value="' . (int)$edit['messageId'] . '" aria-label="Delete message" title="Delete message">' . icon('delete') . '</button>';
-    echo '</form>';
+    message_edit_form($edit, $canDeleteMessage);
 }

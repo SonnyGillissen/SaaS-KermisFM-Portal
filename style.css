@@ -45,6 +45,8 @@ button {
     font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 10px #7059dc33;
 }
 button:hover { background: #5941c4; }
+.button-link { display: inline-flex; align-items: center; gap: .3rem; padding: .7rem 1rem; border-radius: .65rem; background: #7059dc; color: white; font-size: .9rem; font-weight: 700; text-decoration: none; }
+.button-link:hover { background: #5941c4; color: white; }
 button.danger { background: #b8345a; }
 button.danger:hover { background: #932849; }
 .icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
@@ -120,7 +122,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     .has-menu.menu-open .logout { display: block; order: 4; width: 100%; margin: 0; }
     .has-menu .logout button { width: 100%; overflow-wrap: anywhere; }
     .filter-toggle { display: block; width: 100%; }
-    .list-toolbar .list-controls { display: none; }
+    .list-toolbar.enhanced-controls .list-controls { display: none; }
     .list-toolbar.filters-open .list-controls { display: flex; margin-top: 1rem; }
     .list-actions { align-items: stretch; }
     .list-actions button:not(.icon-button) { flex: 1; }
