@@ -1,3 +1,14 @@
+const icon = (name) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('icon');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `icons.svg#${name}`);
+    svg.append(use);
+    return svg;
+};
+
 const authType = document.getElementById('api-auth-type');
 if (authType) {
     const showAuthFields = () => {
@@ -56,7 +67,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const filterToggle = document.createElement('button');
     filterToggle.type = 'button';
     filterToggle.className = 'filter-toggle';
-    filterToggle.textContent = '🔎 Filters & ordering';
+    filterToggle.append(icon('search'), ' Filters & ordering');
     filterToggle.setAttribute('aria-controls', controls.id);
     filterToggle.setAttribute('aria-expanded', 'false');
     filterToggle.addEventListener('click', () => {
@@ -65,13 +76,14 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         toolbar.classList.toggle('filters-open', expanded);
     });
     toolbar.prepend(filterToggle);
-    const field = (label, element) => {
+    const field = (label, element, iconName) => {
         const wrapper = document.createElement('label');
+        if (iconName) wrapper.append(icon(iconName), ' ');
         wrapper.append(document.createTextNode(label), element);
         controls.append(wrapper);
         return element;
     };
-    const search = field('🔎 Search this list', document.createElement('input'));
+    const search = field('Search this list', document.createElement('input'), 'search');
     search.type = 'search';
     search.placeholder = 'Search all columns…';
     const filters = columns.filter(({label}) => ['Type', 'Channel', 'Live', 'Day', 'Year', 'Role', 'Open'].includes(label))
@@ -87,11 +99,11 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
             select.value = defaultValue;
             return {...column, select, defaultValue};
         });
-    const order = field('↕ Order by', document.createElement('select'));
+    const order = field('Order by', document.createElement('select'), 'sort');
     order.add(new Option(isDays ? 'Default (day name ascending)' : 'Default order', ''));
     columns.forEach(({index, label}) => {
-        order.add(new Option(`${label} ↑ Ascending`, `${index}:asc`));
-        order.add(new Option(`${label} ↓ Descending`, `${index}:desc`));
+        order.add(new Option(`${label} Ascending`, `${index}:asc`));
+        order.add(new Option(`${label} Descending`, `${index}:desc`));
     });
     const dayColumn = isDays ? columns.find(({label}) => label === 'Day') : null;
     const defaultOrder = dayColumn ? `${dayColumn.index}:asc` : '';
@@ -117,12 +129,12 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     sizeLabel.append(pageSize);
     const previous = document.createElement('button');
     previous.type = 'button';
-    previous.textContent = '← Previous';
+    previous.append(icon('left'), ' Previous');
     const pageStatus = document.createElement('span');
     pageStatus.setAttribute('role', 'status');
     const next = document.createElement('button');
     next.type = 'button';
-    next.textContent = 'Next →';
+    next.append('Next ', icon('right'));
     pagination.append(sizeLabel, previous, pageStatus, next);
     (table.closest('.table-wrap') || table).after(pagination);
     const selectAll = table.querySelector('.select-all');
@@ -274,7 +286,7 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'dialog-close';
-        close.textContent = '✕ Close';
+        close.append(icon('close'), ' Close');
         close.addEventListener('click', () => dialog.close());
         dialog.replaceChildren(close, heading, form);
         dialog.showModal();
@@ -308,12 +320,12 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     const baseUrl = new URL(location.href);
     baseUrl.searchParams.delete('edit');
     if (localForm && localForm.elements.namedItem('action').value !== 'redact') {
-        button('＋ Add', (event) => openRemote(baseUrl.href, event.currentTarget));
+        button('Add', (event) => openRemote(baseUrl.href, event.currentTarget)).prepend(icon('add'), ' ');
     }
-    if (batchForm) button('＋ Add multiple days', (event) => {
+    if (batchForm) button('Add multiple days', (event) => {
         opener = event.currentTarget;
         showForm(batchForm, 'Add multiple days');
-    });
+    }).prepend(icon('add'), ' ');
     if (batchUpdate && batchUpdateListForm) {
         batchUpdateButton = button('Update selected days', (event) => {
             opener = event.currentTarget;
@@ -338,7 +350,11 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         editSelect = document.createElement('select');
         editSelect.setAttribute('aria-label', 'Record to edit');
         buttons.append(editSelect);
-        editButton = button('✎ Edit', (event) => openRemote(editSelect.value, event.currentTarget));
+        editButton = button('', (event) => openRemote(editSelect.value, event.currentTarget));
+        editButton.classList.add('icon-button');
+        editButton.setAttribute('aria-label', 'Edit selected record');
+        editButton.title = 'Edit selected record';
+        editButton.append(icon('edit'));
         editSelect.addEventListener('change', () => { editButton.disabled = !editSelect.value; });
         editLinks.forEach(({link}) => link.addEventListener('click', (event) => {
             event.preventDefault();

@@ -208,14 +208,14 @@ $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day conf
 echo '<h1>' . h($titles[$page]) . '</h1>';
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage')) || ($page === 'messages' && allowed($user, 'messages.delete'));
 if ($selectable) echo '<form method="post">' . csrf_field();
-echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
+echo '<p class="table-hint">' . icon('left') . ' Scroll to see all columns ' . icon('right') . '</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
 $idField = $schema['id'] ?? ($page === 'messages' ? 'messageId' : 'id');
 $fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? ['dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
 foreach ($fields as $key => $label) echo '<th' . ($page === 'messages' ? ' class="message-' . h($key) . '"' : '') . '>' . h($label) . '</th>';
 $canEdit = (isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'));
 $canDeleteMessage = $page === 'messages' && allowed($user, 'messages.delete');
-if ($canEdit || $canDeleteMessage) echo '<th>Action</th>';
+if ($canEdit || $canDeleteMessage) echo '<th class="record-actions">Action</th>';
 echo '</tr></thead><tbody>';
 foreach ($rows as $row) {
     $id = (int)$row[$idField];
@@ -232,10 +232,10 @@ foreach ($rows as $row) {
         }
     }
     if ($canEdit || $canDeleteMessage) {
-        echo '<td>';
-        if ($canEdit) echo '<a href="?page=' . h($page) . '&amp;edit=' . $id . '">Edit</a> ';
-        if ($canDeleteMessage) echo '<button class="danger" name="delete_message" value="' . $id . '" aria-label="Delete message ' . $id . '">Delete</button>';
-        echo '</td>';
+        echo '<td class="record-actions"><div class="row-actions">';
+        if ($canEdit) echo '<a class="icon-button" href="?page=' . h($page) . '&amp;edit=' . $id . '" aria-label="Edit record ' . $id . '" title="Edit">' . icon('edit') . '</a>';
+        if ($canDeleteMessage) echo '<button class="danger icon-button" name="delete_message" value="' . $id . '" aria-label="Delete message ' . $id . '" title="Delete message">' . icon('delete') . '</button>';
+        echo '</div></td>';
     }
     echo '</tr>';
 }
@@ -243,10 +243,10 @@ if (!$rows) echo '<tr><td colspan="10">No records found.</td></tr>';
 echo '</tbody></table></div>';
 if ($selectable) {
     echo '<div class="actions">';
-    if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button name="action" value="live"><span aria-hidden="true">🔴</span> Go live</button><button name="action" value="offline"><span aria-hidden="true">⏹️</span> Go offline</button>';
-    if ($page === 'parking') echo '<button name="action" value="open"><span aria-hidden="true">🟢</span> Set open</button><button name="action" value="closed"><span aria-hidden="true">🔴</span> Set closed</button>';
-    if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger" name="action" value="delete">Delete selected</button>';
-    if ($page === 'messages') echo '<button class="danger" name="action" value="delete">Delete selected messages</button>';
+    if ($page === 'streams' && allowed($user, 'streams.live')) echo '<button name="action" value="live">' . icon('live') . ' Go live</button><button name="action" value="offline">' . icon('stop') . ' Go offline</button>';
+    if ($page === 'parking') echo '<button name="action" value="open">' . icon('check') . ' Set open</button><button name="action" value="closed">' . icon('close') . ' Set closed</button>';
+    if (isset($schema) && allowed($user, $page . '.manage')) echo '<button class="danger icon-button" name="action" value="delete" aria-label="Delete selected records" title="Delete selected records">' . icon('delete') . '</button>';
+    if ($page === 'messages') echo '<button class="danger icon-button" name="action" value="delete" aria-label="Delete selected messages" title="Delete selected messages">' . icon('delete') . '</button>';
     echo '</div>';
     if ($page === 'days') {
         echo '<fieldset data-batch-update><legend>Update selected days</legend><p>Only filled fields change.</p><label>Day <select name="batch_dayName"><option value="">Keep existing</option>';
@@ -282,6 +282,6 @@ if (isset($schema) && allowed($user, $page . '.manage')) {
     if ($page === 'days') echo '<h2>Add multiple days</h2><form method="post" data-batch-form>' . csrf_field() . '<input type="hidden" name="action" value="batch_add"><p>Enter one day per line: day name, year, start, end. Use the day names from the single-day form and 24-hour date-times.</p><label>Days <textarea name="batch_days" required placeholder="1 - Vrijdag, 2027, 2027-07-16 10:00, 2027-07-16 12:00&#10;2 - Zaterdag, 2027, 2027-07-17 10:00, 2027-07-17 12:00"></textarea></label><button>Add days</button></form>';
 } elseif ($page === 'messages' && $edit && allowed($user, 'messages.redact')) {
     echo '<h2>Redact message #' . (int)$edit['messageId'] . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="redact"><input type="hidden" name="id" value="' . (int)$edit['messageId'] . '"><label>Message <textarea name="messageText">' . h($edit['messageText']) . '</textarea></label><button>Save redaction</button>';
-    if ($canDeleteMessage) echo '<button class="danger" name="delete_message" value="' . (int)$edit['messageId'] . '">Delete message</button>';
+    if ($canDeleteMessage) echo '<button class="danger icon-button" name="delete_message" value="' . (int)$edit['messageId'] . '" aria-label="Delete message" title="Delete message">' . icon('delete') . '</button>';
     echo '</form>';
 }

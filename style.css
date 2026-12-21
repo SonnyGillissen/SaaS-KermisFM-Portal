@@ -18,6 +18,7 @@ header {
 }
 header strong { font-size: 1.15rem; white-space: nowrap; letter-spacing: -.03em; }
 header strong small { display: block; padding-left: 1.9rem; font-size: .58rem; letter-spacing: .2em; color: #bdb1ff; }
+.header-logo { display: inline-block; max-width: 10rem; height: 2.5rem; object-fit: contain; vertical-align: middle; }
 nav { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: .25rem; }
 nav a { color: #f0edff; text-decoration: none; padding: .6rem .7rem; border-radius: .6rem; font-size: .9rem; font-weight: 600; }
 nav a:hover, nav a:focus-visible { background: #ffffff20; color: white; }
@@ -46,6 +47,12 @@ button {
 button:hover { background: #5941c4; }
 button.danger { background: #b8345a; }
 button.danger:hover { background: #932849; }
+.icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: .65rem; background: #7059dc; color: white; text-decoration: none; vertical-align: middle; }
+.icon-button:hover { background: #5941c4; color: white; }
+.row-actions { display: flex; align-items: center; gap: .4rem; width: max-content; }
+.row-actions .inline { margin: 0; }
+.message-list .record-actions { width: 8rem; }
 .inline { display: inline-block; margin: .25rem .75rem .5rem 0; }
 fieldset { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #e4e0f1; border-radius: .8rem; }
 legend { padding: 0 .4rem; font-weight: 700; }
@@ -116,7 +123,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     .list-toolbar .list-controls { display: none; }
     .list-toolbar.filters-open .list-controls { display: flex; margin-top: 1rem; }
     .list-actions { align-items: stretch; }
-    .list-actions button { flex: 1; }
+    .list-actions button:not(.icon-button) { flex: 1; }
     .list-actions select { flex-basis: 100%; width: 100%; }
     .list-controls label { max-width: 100%; }
     .record-dialog { padding: 1rem; }

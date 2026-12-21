@@ -7,7 +7,7 @@ session_set_cookie_params(['httponly' => true, 'secure' => !empty($_SERVER['HTTP
 session_start();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' https:; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 
@@ -29,6 +29,9 @@ const PERMISSIONS = [
 
 function h($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+function icon(string $name): string {
+    return '<svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#' . h($name) . '"></use></svg>';
 }
 function db(array $config): PDO {
     $host = $config['host'] ?? '';
@@ -108,7 +111,14 @@ function input(string $name): string {
     return trim(is_string($_POST[$name] ?? null) ? $_POST[$name] : '');
 }
 function layout_start(string $title): void {
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body><header><strong><span aria-hidden="true">🎡</span> Kermis FM <small>PORTAL</small></strong>';
+    global $portal;
+    $logo = icon('wheel');
+    if (isset($portal) && $portal instanceof PDO) {
+        $source = setting($portal, 'logo_source');
+        $image = $source === 'url' ? setting($portal, 'logo_url') : ($source === 'upload' ? setting($portal, 'logo_upload') : '');
+        if ($image !== '') $logo = '<img class="header-logo" src="' . h($image) . '" alt="">';
+    }
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body><header><strong>' . $logo . ' Kermis FM <small>PORTAL</small></strong>';
 }
 function layout_end(): void {
     echo '</main></body></html>';
