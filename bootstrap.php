@@ -31,7 +31,12 @@ function h($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 function icon(string $name): string {
-    return '<svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#' . h($name) . '"></use></svg>';
+    return '<svg class="icon" aria-hidden="true" focusable="false"><use href="#' . h($name) . '"></use></svg>';
+}
+function icon_sprite(): string {
+    $sprite = file_get_contents(__DIR__ . '/icons.svg');
+    if ($sprite === false) throw new RuntimeException('Unable to load the portal SVG icons.');
+    return str_replace('<svg ', '<svg class="icon-sprite" aria-hidden="true" focusable="false" ', $sprite);
 }
 function db(array $config): PDO {
     $host = $config['host'] ?? '';
@@ -118,7 +123,7 @@ function layout_start(string $title): void {
         $image = $source === 'url' ? setting($portal, 'logo_url') : ($source === 'upload' ? setting($portal, 'logo_upload') : '');
         if ($image !== '') $logo = '<img class="header-logo" src="' . h($image) . '" alt="">';
     }
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body><header><strong>' . $logo . ' Kermis FM <small>PORTAL</small></strong>';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body>' . icon_sprite() . '<header><strong>' . $logo . ' Kermis FM <small>PORTAL</small></strong>';
 }
 function layout_end(): void {
     echo '</main></body></html>';

@@ -49,6 +49,7 @@ button:hover { background: #5941c4; }
 .button-link:hover { background: #5941c4; color: white; }
 button.danger { background: #b8345a; }
 button.danger:hover { background: #932849; }
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: .65rem; background: #7059dc; color: white; text-decoration: none; vertical-align: middle; }
 .icon-button:hover { background: #5941c4; color: white; }

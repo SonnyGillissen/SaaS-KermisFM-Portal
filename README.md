@@ -85,6 +85,9 @@ selection and modal forms work in both layouts.
 Use **Add** or choose a record and press the pencil icon above the list to open a
 modal form. Row pencil icons open the same modal. Edit and delete controls use
 compact SVG icons with accessible labels and tooltips throughout the portal.
+The shared SVG sprite is embedded in the page, so displaying icons does not
+require an additional browser request to `icons.svg`. Keep that file deployed:
+PHP reads it when rendering the page.
 Close with the close button or
 Escape; keyboard focus stays inside the modal and returns to its opener on
 close. Validation errors preserve the entered values for correction.
