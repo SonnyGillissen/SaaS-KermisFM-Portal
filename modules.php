@@ -200,10 +200,10 @@ $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day conf
 echo '<h1>' . h($titles[$page]) . '</h1>';
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage'));
 if ($selectable) echo '<form method="post">' . csrf_field();
-echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list><thead><tr>';
+echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
 $fields = isset($schema) ? [$schema['id'] => 'ID'] + $schema['fields'] : ($page === 'messages' ? ['messageId' => 'ID', 'dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['id' => 'ID', 'garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
-foreach ($fields as $label) echo '<th>' . h($label) . '</th>';
+foreach ($fields as $key => $label) echo '<th' . ($page === 'messages' ? ' class="message-' . h($key) . '"' : '') . '>' . h($label) . '</th>';
 if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<th>Action</th>';
 echo '</tr></thead><tbody>';
 foreach ($rows as $row) {
@@ -214,7 +214,11 @@ foreach ($rows as $row) {
         $value = $row[$key];
         if ($key === 'isLive' || $key === 'open') $value = (int)$value ? 'Yes' : 'No';
         if ($page === 'streams' && $key === 'channelId') foreach ($channels as $channel) if ((int)$channel['channelId'] === (int)$value) $value = $channel['channelName'];
-        echo '<td>' . h($value) . '</td>';
+        if ($page === 'messages') {
+            echo '<td class="message-' . h($key) . '"><span class="message-value">' . h($value) . '</span></td>';
+        } else {
+            echo '<td>' . h($value) . '</td>';
+        }
     }
     if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<td><a href="?page=' . h($page) . '&amp;edit=' . $id . '">Edit</a></td>';
     echo '</tr>';

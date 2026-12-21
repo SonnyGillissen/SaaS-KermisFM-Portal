@@ -51,6 +51,15 @@ fieldset { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #e4e0f1; border
 legend { padding: 0 .4rem; font-weight: 700; }
 .table-wrap { width: 100%; overflow-x: auto; background: white; border: 1px solid #e8e5f4; border-radius: 1rem; }
 .table-wrap table { min-width: 650px; }
+.table-wrap .message-list { table-layout: fixed; min-width: 70rem; }
+.message-list .message-messageId { width: 4%; }
+.message-list .message-dateSent { width: 13%; }
+.message-list .message-senderName { width: 13%; }
+.message-list .message-emailAddress { width: 17%; }
+.message-list .message-phoneNumber { width: 12%; }
+.message-list .message-messageText { width: 35%; }
+.message-list .message-value { display: block; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.message-list .message-messageText .message-value { white-space: pre-wrap; }
 .table-hint { display: none; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 main > table { display: block; max-width: 100%; overflow-x: auto; background: white; border-radius: 1rem; }
@@ -120,4 +129,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     .responsive-list td::before { content: attr(data-label); color: #69627e; font-weight: 650; }
     .responsive-list td.selection-cell { border-bottom: 1px solid #eeeaf7; margin-bottom: .25rem; }
     .responsive-list td[colspan] { display: block; }
+    .table-wrap .message-list.responsive-list { min-width: 0; table-layout: auto; }
+    .message-list.responsive-list td { width: auto; }
+    .message-list.responsive-list td.message-messageText { display: block; border-top: 1px solid #eeeaf7; margin-top: .5rem; padding-top: 1rem; }
+    .message-list.responsive-list td.message-messageText::before { display: block; margin-bottom: .5rem; }
 }
