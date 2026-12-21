@@ -7,7 +7,7 @@ session_set_cookie_params(['httponly' => true, 'secure' => !empty($_SERVER['HTTP
 session_start();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' https:; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 
@@ -29,6 +29,14 @@ const PERMISSIONS = [
 
 function h($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+function icon(string $name): string {
+    return '<svg class="icon" aria-hidden="true" focusable="false"><use href="#' . h($name) . '"></use></svg>';
+}
+function icon_sprite(): string {
+    $sprite = file_get_contents(__DIR__ . '/icons.svg');
+    if ($sprite === false) throw new RuntimeException('Unable to load the portal SVG icons.');
+    return str_replace('<svg ', '<svg class="icon-sprite" aria-hidden="true" focusable="false" ', $sprite);
 }
 function db(array $config): PDO {
     $host = $config['host'] ?? '';
@@ -108,7 +116,22 @@ function input(string $name): string {
     return trim(is_string($_POST[$name] ?? null) ? $_POST[$name] : '');
 }
 function layout_start(string $title): void {
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - Kermis FM</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body><header><strong><span aria-hidden="true">🎡</span> Kermis FM <small>PORTAL</small></strong>';
+    global $portal;
+    $logo = icon('wheel');
+    $brandTitle = 'Kermis FM';
+    $hideTitle = false;
+    $hidePortal = false;
+    if (isset($portal) && $portal instanceof PDO) {
+        $savedTitle = setting($portal, 'brand_title');
+        if ($savedTitle !== '') $brandTitle = $savedTitle;
+        $hideTitle = setting($portal, 'hide_brand_title') === '1';
+        $hidePortal = setting($portal, 'hide_portal_label') === '1';
+        $source = setting($portal, 'logo_source');
+        $image = $source === 'url' ? setting($portal, 'logo_url') : ($source === 'upload' ? setting($portal, 'logo_upload') : '');
+        if ($image !== '') $logo = '<img class="header-logo" src="' . h($image) . '" alt="' . ($hideTitle ? h($brandTitle) : '') . '">';
+    }
+    $accessibleTitle = $hideTitle ? ' aria-label="' . h($brandTitle) . '"' : '';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' - ' . h($brandTitle) . '</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head><body>' . icon_sprite() . '<header><strong' . $accessibleTitle . '>' . $logo . ($hideTitle ? '' : ' ' . h($brandTitle)) . ($hidePortal ? '' : ' <small>PORTAL</small>') . '</strong>';
 }
 function layout_end(): void {
     echo '</main></body></html>';

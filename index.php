@@ -62,15 +62,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect();
     }
 }
+if ($page === 'messages' && (($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['form_only'] ?? '') === '1') || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json'))) {
+    if (!$user) {
+        http_response_code(401);
+        exit('<p class="error">Your session has expired. Sign in again.</p>');
+    }
+    require __DIR__ . '/modules.php';
+    exit;
+}
 layout_start('Portal');
 if ($user) {
-    echo '<button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-navigation" hidden><span aria-hidden="true">☰</span> Menu</button><nav id="main-navigation" aria-label="Main navigation"><a href="index.php"><span aria-hidden="true">🏠</span> Home</a>';
-    foreach (['streams' => '📡|Streams', 'channels' => '📻|Channels', 'days' => '📅|Days', 'messages' => '💬|Messages', 'parking' => '🚗|Parking'] as $name => $item) {
-        [$icon, $label] = explode('|', $item);
-        if (allowed($user, $name . '.view')) echo '<a href="?page=' . h($name) . '"><span aria-hidden="true">' . h($icon) . '</span> ' . h($label) . '</a>';
+    echo '<button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-navigation" hidden>' . icon('menu') . ' Menu</button><nav id="main-navigation" aria-label="Main navigation"><a href="index.php">' . icon('home') . ' Home</a>';
+    foreach (['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Days', 'messages' => 'Messages', 'parking' => 'Parking'] as $name => $label) {
+        if (allowed($user, $name . '.view')) echo '<a href="?page=' . h($name) . '">' . icon($name) . ' ' . h($label) . '</a>';
     }
-    if (allowed($user, 'push.send')) echo '<a href="?page=push"><span aria-hidden="true">🔔</span> Push</a>';
-    if ((int)$user['is_admin'] === 1) echo '<a href="?page=settings"><span aria-hidden="true">⚙️</span> Settings</a><a href="?page=users"><span aria-hidden="true">👥</span> Users</a><a href="?page=roles"><span aria-hidden="true">🔑</span> Roles</a>';
+    if (allowed($user, 'push.send')) echo '<a href="?page=push">' . icon('push') . ' Push</a>';
+    if ((int)$user['is_admin'] === 1) echo '<a href="?page=settings">' . icon('settings') . ' Settings</a><a href="?page=users">' . icon('users') . ' Users</a><a href="?page=roles">' . icon('roles') . ' Roles</a>';
     echo '</nav><form class="logout" method="post">' . csrf_field() . '<input type="hidden" name="action" value="logout"><button>Sign out (' . h($user['username']) . ')</button></form>';
 }
 echo '</header><main>';
@@ -90,6 +97,6 @@ if (!$user) {
 } elseif (in_array($page, ['streams', 'channels', 'days', 'messages', 'parking', 'push'], true)) {
     require __DIR__ . '/modules.php';
 } else {
-    echo '<div class="welcome"><span class="welcome-icon" aria-hidden="true">🎙️</span><p class="eyebrow">YOUR BROADCAST, IN HARMONY</p><h1>Welcome to your portal</h1><p>Everything you need to keep Kermis FM on air, all in one place. Choose an action from the navigation to get started.</p></div>';
+    echo '<div class="welcome"><span class="welcome-icon">' . icon('microphone') . '</span><p class="eyebrow">YOUR BROADCAST, IN HARMONY</p><h1>Welcome to your portal</h1><p>Everything you need to keep Kermis FM on air, all in one place. Choose an action from the navigation to get started.</p></div>';
 }
 layout_end();

@@ -9,6 +9,35 @@ function api_https_url(string $url): void {
     }
 }
 
+const API_PUSH_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+function api_validate_push(string $method, string $messagePath, string $titlePath): void {
+    if (!in_array($method, API_PUSH_METHODS, true)) {
+        throw new RuntimeException('Select a valid push HTTP method.');
+    }
+    foreach ([$messagePath, $titlePath] as $path) {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) || strlen($path) > 200) {
+            throw new RuntimeException('Enter JSON field paths of up to 200 characters, such as notification.message and notification.title.');
+        }
+    }
+    if ($messagePath === $titlePath || str_starts_with($messagePath, $titlePath . '.') || str_starts_with($titlePath, $messagePath . '.')) {
+        throw new RuntimeException('Title and message JSON field paths must not overlap.');
+    }
+}
+
+function api_push_payload(string $message, string $title, string $messagePath, string $titlePath): array {
+    if (trim($message) === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
+    if (trim($title) === '' || strlen($title) > 200) throw new RuntimeException('Enter a title of up to 200 bytes.');
+    $payload = [];
+    foreach ([[$messagePath, $message], [$titlePath, $title]] as [$path, $value]) {
+        $field = &$payload;
+        foreach (explode('.', $path) as $key) $field = &$field[$key];
+        $field = $value;
+        unset($field);
+    }
+    return $payload;
+}
+
 function api_auth_settings(PDO $portal): array {
     $config = [];
     foreach (['api_auth_type', 'api_key_header', 'api_key', 'api_token', 'oauth_token_url', 'oauth_client_id', 'oauth_client_secret', 'oauth_scope', 'oauth_method'] as $name) {
