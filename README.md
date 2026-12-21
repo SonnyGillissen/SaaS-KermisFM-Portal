@@ -38,8 +38,8 @@ modify the broadcast schema.
    deleted. Passwords must be at least 12 characters. Resetting a password
    invalidates that user's existing sessions.
 
-The portal database stores the broadcast database password and optional API
-credential. Restrict database and filesystem access, use HTTPS for the portal,
+The portal database stores the broadcast database password and configured API
+credentials, including OAuth client secrets. Restrict database and filesystem access, use HTTPS for the portal,
 and grant administrator access only to trusted staff. Administrators can
 configure outbound connections. Blank credential fields retain existing values;
 the accompanying checkboxes clear them. For disaster recovery, restore the
@@ -51,6 +51,11 @@ Each list has a search field, relevant category filters, and ascending/descendin
 ordering options. Search and filters combine; use **Reset filters** to restore
 the full list and its default order. Days default to newest start date first.
 These controls require JavaScript.
+
+On mobile, use **Menu** to open navigation and sign-out controls. Lists become
+labeled cards, and **Filters & ordering** expands the search/filter controls.
+Desktop layouts retain the full navigation and tables. Filtering, sorting,
+selection and modal forms work in both layouts.
 
 Use **Add** or choose a record and press **Edit** above the list to open a
 modal form. Row edit links open the same modal. Close with the close button or
@@ -72,14 +77,41 @@ channel. Resolve those references in the broadcast system first.
 
 ## Push API
 
-Settings accepts an HTTPS endpoint, an optional authorization credential, and
+Settings accepts an HTTPS endpoint, configurable authentication, and
 a dotted JSON field path for the message. For example, `notification.message`
 sends `{"notification":{"message":"..."}}` as an HTTPS POST with
-`Content-Type: application/json`. When supplied, the credential is sent as an
-HTTP `Authorization` header using the `Bearer` scheme. A 2xx response indicates success; redirects
-are not followed. Server TLS certificates must be trusted by PHP/cURL.
+`Content-Type: application/json`. A 2xx response indicates success.
+
+Administrators can select:
+
+- **API key:** set the header name (for example `X-API-Key`) and key value.
+  The value is sent exactly as entered, without an automatic prefix. Header
+  names must be valid HTTP field names; transport and content headers cannot
+  be overridden.
+- **OAuth 2.0 (client credentials):** configure the HTTPS token endpoint,
+  client ID, client secret, scope, and credential placement:
+  - **Form body (default):** `grant_type=client_credentials`, `client_id`,
+    `client_secret`, and `scope` are sent in an
+    `application/x-www-form-urlencoded` POST.
+  - **Basic header:** `grant_type=client_credentials` and `scope` remain in the
+    form body; the client ID and secret are sent using HTTP Basic
+    authentication. Each credential is form-encoded before the pair is
+    Base64-encoded, as specified by OAuth 2.0.
+  - The token endpoint must return a JSON `access_token` and `token_type` of
+    `Bearer`. A fresh token is requested for each push; access tokens are not
+    persisted or cached. Token errors prevent sending the notification.
+- **Static authorization (Bearer):** retains the original optional static
+  credential behavior. Existing installations continue using this mode without
+  migration or re-entering their saved credential.
+- **None:** send no authentication header.
+
+Leave password/secret inputs blank to keep their saved values. Use the clear
+checkbox to remove a secret (switch to another authentication mode first if
+that secret is required). Saved keys and client secrets are never displayed in
+the form. Both endpoints require HTTPS with certificates trusted by PHP/cURL;
+redirects are not followed, and requests have connection and overall timeouts.
 
 The actual Kermis FM API contract has not been supplied. This integration
-supports the JSON body and authorization scheme described above; endpoints
+supports the JSON body and authentication modes described above; endpoints
 requiring extra fields, a different method or authentication need further
 adaptation. Test against a non-production endpoint before sending real pushes.

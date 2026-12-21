@@ -107,8 +107,9 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     }
     table.classList.add('responsive-list');
     table.closest('form')?.classList.add('record-list-form');
-    table.closest('form')?.querySelector('.table-hint')?.classList.add('enhanced-hint');
-    table.closest('.table-wrap')?.previousElementSibling?.classList.add('enhanced-hint');
+    const hint = table.closest('.table-wrap')?.previousElementSibling;
+    if (hint?.matches('.table-hint')) hint.classList.add('enhanced-hint');
+    if (toolbar.previousElementSibling?.matches('.table-hint')) toolbar.previousElementSibling.classList.add('enhanced-hint');
     const headings = [...table.tHead.rows[0].cells];
     headings.forEach((cell) => {
         if (cell.querySelector('.select-all')) cell.classList.add('selection-heading');
