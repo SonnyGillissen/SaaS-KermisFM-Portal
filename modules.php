@@ -202,12 +202,13 @@ $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed
 if ($selectable) echo '<form method="post">' . csrf_field();
 echo '<p class="table-hint">← Scroll to see all columns →</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' class="message-list"' : '') . '><thead><tr>';
 if ($selectable) echo '<th><input type="checkbox" class="select-all" aria-label="Select all records"></th>';
-$fields = isset($schema) ? [$schema['id'] => 'ID'] + $schema['fields'] : ($page === 'messages' ? ['messageId' => 'ID', 'dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['id' => 'ID', 'garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
+$idField = $schema['id'] ?? ($page === 'messages' ? 'messageId' : 'id');
+$fields = isset($schema) ? $schema['fields'] : ($page === 'messages' ? ['dateSent' => 'Sent', 'senderName' => 'Sender', 'emailAddress' => 'Email', 'phoneNumber' => 'Phone', 'messageText' => 'Message'] : ['garageName' => 'Garage', 'open' => 'Open', 'capacity' => 'Capacity', 'vacantSpaces' => 'Vacant']);
 foreach ($fields as $key => $label) echo '<th' . ($page === 'messages' ? ' class="message-' . h($key) . '"' : '') . '>' . h($label) . '</th>';
 if ((isset($schema) && allowed($user, $page . '.manage')) || ($page === 'messages' && allowed($user, 'messages.redact'))) echo '<th>Action</th>';
 echo '</tr></thead><tbody>';
 foreach ($rows as $row) {
-    $id = (int)$row[array_key_first($fields)];
+    $id = (int)$row[$idField];
     echo '<tr>';
     if ($selectable) echo '<td><input type="checkbox" name="ids[]" value="' . $id . '" aria-label="Select record ' . $id . '"></td>';
     foreach ($fields as $key => $label) {
@@ -239,7 +240,7 @@ if ($selectable) {
     echo '</form>';
 }
 $edit = null;
-foreach ($rows as $row) if ((int)$row[array_key_first($fields)] === (int)($_GET['edit'] ?? 0)) $edit = $row;
+foreach ($rows as $row) if ((int)$row[$idField] === (int)($_GET['edit'] ?? 0)) $edit = $row;
 if (isset($schema) && allowed($user, $page . '.manage')) {
     echo '<h2>' . ($edit ? 'Edit' : 'Add') . ' ' . h(rtrim($page, 's')) . '</h2><form method="post" data-record-form>' . csrf_field() . '<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="' . h($edit[$schema['id']] ?? '') . '">';
     foreach ($schema['fields'] as $key => $label) {

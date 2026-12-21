@@ -52,12 +52,11 @@ legend { padding: 0 .4rem; font-weight: 700; }
 .table-wrap { width: 100%; overflow-x: auto; background: white; border: 1px solid #e8e5f4; border-radius: 1rem; }
 .table-wrap table { min-width: 650px; }
 .table-wrap .message-list { table-layout: fixed; min-width: 70rem; }
-.message-list .message-messageId { width: 4%; }
 .message-list .message-dateSent { width: 13%; }
 .message-list .message-senderName { width: 13%; }
 .message-list .message-emailAddress { width: 17%; }
 .message-list .message-phoneNumber { width: 12%; }
-.message-list .message-messageText { width: 33%; }
+.message-list .message-messageText { width: 37%; }
 .message-list .message-value { display: block; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .message-list .message-messageText .message-value { white-space: pre-wrap; }
 .table-hint { display: none; }

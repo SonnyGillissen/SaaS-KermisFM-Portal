@@ -40,7 +40,7 @@ if (menuToggle) {
 
 document.querySelectorAll('table[data-list]').forEach((table) => {
     const body = table.tBodies[0];
-    const rows = [...body.rows].filter((row) => row.cells.length > 1);
+    const rows = [...body.rows].filter((row) => row.cells.length > 0 && !row.querySelector('td[colspan]'));
     const columns = [...table.tHead.rows[0].cells]
         .map((cell, index) => ({index, label: cell.textContent.trim()}))
         .filter(({label}) => label && !['Action', 'Actions'].includes(label));
