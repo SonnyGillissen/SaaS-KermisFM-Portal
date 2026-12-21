@@ -57,7 +57,7 @@ legend { padding: 0 .4rem; font-weight: 700; }
 .message-list .message-senderName { width: 13%; }
 .message-list .message-emailAddress { width: 17%; }
 .message-list .message-phoneNumber { width: 12%; }
-.message-list .message-messageText { width: 35%; }
+.message-list .message-messageText { width: 33%; }
 .message-list .message-value { display: block; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .message-list .message-messageText .message-value { white-space: pre-wrap; }
 .table-hint { display: none; }
