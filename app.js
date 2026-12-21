@@ -39,6 +39,8 @@ if (menuToggle) {
 }
 
 document.querySelectorAll('table[data-list]').forEach((table) => {
+    const isDays = new URL(location.href).searchParams.get('page') === 'days';
+    const currentYear = String(new Date().getFullYear());
     const body = table.tBodies[0];
     const rows = [...body.rows].filter((row) => row.cells.length > 0 && !row.querySelector('td[colspan]'));
     const columns = [...table.tHead.rows[0].cells]
@@ -76,17 +78,24 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
         .map((column) => {
             const select = field(column.label, document.createElement('select'));
             select.add(new Option('All', ''));
-            [...new Set(rows.map((row) => row.cells[column.index].textContent.trim()))]
+            const defaultValue = isDays && column.label === 'Year' ? currentYear : '';
+            const values = new Set(rows.map((row) => row.cells[column.index].textContent.trim()));
+            if (defaultValue) values.add(defaultValue);
+            [...values]
                 .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
                 .forEach((value) => select.add(new Option(value, value)));
-            return {...column, select};
+            select.value = defaultValue;
+            return {...column, select, defaultValue};
         });
     const order = field('↕ Order by', document.createElement('select'));
-    order.add(new Option(new URL(location.href).searchParams.get('page') === 'days' ? 'Default (newest day first)' : 'Default order', ''));
+    order.add(new Option(isDays ? 'Default (day name descending)' : 'Default order', ''));
     columns.forEach(({index, label}) => {
         order.add(new Option(`${label} ↑ Ascending`, `${index}:asc`));
         order.add(new Option(`${label} ↓ Descending`, `${index}:desc`));
     });
+    const dayColumn = isDays ? columns.find(({label}) => label === 'Day') : null;
+    const defaultOrder = dayColumn ? `${dayColumn.index}:desc` : '';
+    order.value = defaultOrder;
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.textContent = 'Reset filters';
@@ -226,8 +235,8 @@ document.querySelectorAll('table[data-list]').forEach((table) => {
     order.addEventListener('change', firstPage);
     reset.addEventListener('click', () => {
         search.value = '';
-        filters.forEach(({select}) => { select.value = ''; });
-        order.value = '';
+        filters.forEach(({select, defaultValue}) => { select.value = defaultValue; });
+        order.value = defaultOrder;
         firstPage();
     });
     table.addEventListener('change', (event) => {

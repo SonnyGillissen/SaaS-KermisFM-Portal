@@ -41,17 +41,21 @@ try {
         $action = input('action');
         if ($page === 'push' && $action === 'send') {
             $message = input('message');
+            $title = input('title');
             $url = setting($portal, 'api_url');
             $path = setting($portal, 'message_path');
+            $titlePath = setting($portal, 'title_path') ?: 'title';
+            $method = setting($portal, 'api_method') ?: 'POST';
             if ($message === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
+            if (strlen($title) > 200) throw new RuntimeException('Enter a title of up to 200 bytes.');
             if (!$url || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path)) throw new RuntimeException('An administrator must configure the push endpoint and message field.');
             api_https_url($url);
-            $payload = $message;
-            foreach (array_reverse(explode('.', $path)) as $key) $payload = [$key => $payload];
+            api_validate_push($method, $path, $titlePath);
+            $payload = api_push_payload($message, $title, $path, $titlePath);
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
             $headers = array_merge($headers, api_auth_headers(api_auth_settings($portal)));
             $curl = curl_init($url);
-            curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR), CURLOPT_HTTPHEADER => $headers, CURLOPT_WRITEFUNCTION => static fn($handle, $data) => strlen($data), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
+            curl_setopt_array($curl, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR), CURLOPT_HTTPHEADER => $headers, CURLOPT_WRITEFUNCTION => static fn($handle, $data) => strlen($data), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
             $result = curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
             $curlError = curl_errno($curl);
@@ -181,14 +185,14 @@ try {
 }
 if ($error) echo '<p class="error">' . h($error) . '</p>';
 if ($page === 'push') {
-    echo '<h1>Send push notification</h1><p>The message is sent to the configured endpoint.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Message <textarea name="message" maxlength="4000" required></textarea></label><button>Send notification</button></form>';
+    echo '<h1>Send push notification</h1><p>The title and message are sent to the configured endpoint. Leave the title blank to send only the message.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title (optional) <input name="title" maxlength="200" value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><button>Send notification</button></form>';
     return;
 }
 if (!$broadcast) return;
 try {
     if (isset($schemas[$page])) {
         $schema = $schemas[$page];
-        $order = $page === 'days' ? '`dayStart` DESC, `dayId` DESC' : "`{$schema['id']}`";
+        $order = $page === 'days' ? 'CAST(`dayName` AS UNSIGNED) DESC, `dayName` DESC, `dayId` DESC' : "`{$schema['id']}`";
         $rows = $broadcast->query("SELECT * FROM `{$schema['table']}` ORDER BY $order")->fetchAll();
     } elseif ($page === 'messages') {
         $rows = $broadcast->query('SELECT messageId, dateSent, senderName, emailAddress, phoneNumber, messageText FROM messages ORDER BY dateSent DESC')->fetchAll();

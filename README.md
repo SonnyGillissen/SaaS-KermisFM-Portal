@@ -49,7 +49,8 @@ portal database and its corresponding `config.php` together.
 
 Each list has a search field, relevant category filters, and ascending/descending
 ordering options. Search and filters combine; use **Reset filters** to restore
-the full list and its default order. Days default to newest start date first.
+the default filters and order. Days default to the current year and descending
+day-name order (10 before 9). Select **All** in the Year filter to see other years.
 Lists show 25 records per page, with options for 50 or 100. Use **Previous**
 and **Next** to browse; filtering, searching and ordering cover the full list,
 not just the current page, and reset pagination to the first page. These controls
@@ -87,10 +88,18 @@ channel. Resolve those references in the broadcast system first.
 
 ## Push API
 
-Settings accepts an HTTPS endpoint, configurable authentication, and
-a dotted JSON field path for the message. For example, `notification.message`
-sends `{"notification":{"message":"..."}}` as an HTTPS POST with
-`Content-Type: application/json`. A 2xx response indicates success.
+Settings accepts an HTTPS endpoint, configurable authentication, an HTTP method
+(POST by default, or PUT, PATCH or DELETE), and separate dotted JSON field paths
+for the title and message (defaulting to `title` and `message`). For example,
+`notification.title` and `notification.message` send
+`{"notification":{"message":"...","title":"..."}}`. Paths must be distinct,
+must not contain one another, and may share a parent object. All supported
+methods send a JSON body with `Content-Type: application/json`.
+A 2xx response indicates success.
+
+The push form accepts an optional title of up to 200 bytes alongside the required
+message of up to 4000 bytes. A blank title is omitted from the payload, preserving
+message-only pushes. Existing installations default to POST without a migration.
 
 Administrators can select:
 
@@ -123,5 +132,5 @@ redirects are not followed, and requests have connection and overall timeouts.
 
 The actual Kermis FM API contract has not been supplied. This integration
 supports the JSON body and authentication modes described above; endpoints
-requiring extra fields, a different method or authentication need further
+requiring extra fields, other methods or authentication need further
 adaptation. Test against a non-production endpoint before sending real pushes.

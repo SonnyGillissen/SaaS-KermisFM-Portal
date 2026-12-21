@@ -14,11 +14,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             db($config);
             $url = input('api_url');
             $path = input('message_path');
+            $titlePath = input('title_path');
+            $method = input('api_method');
+            api_validate_push($method, $path, $titlePath);
             if ($url !== '') {
                 api_https_url($url);
-                if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) || strlen($path) > 200) {
-                    throw new RuntimeException('Enter a JSON message field path such as notification.message.');
-                }
             }
             $auth = api_auth_settings($portal);
             foreach (['api_auth_type', 'api_key_header', 'oauth_token_url', 'oauth_client_id', 'oauth_scope', 'oauth_method'] as $name) {
@@ -34,6 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             save_setting($portal, 'broadcast_db', json_encode($config, JSON_THROW_ON_ERROR));
             save_setting($portal, 'api_url', $url);
             save_setting($portal, 'message_path', $path);
+            save_setting($portal, 'title_path', $titlePath);
+            save_setting($portal, 'api_method', $method);
             foreach ($auth as $name => $value) save_setting($portal, $name, $value);
             $portal->commit();
         } elseif ($page === 'roles' && $action === 'save_role') {
@@ -111,7 +113,13 @@ if ($page === 'settings') {
     echo '<label>Password <input type="password" name="db_password" autocomplete="new-password"></label>';
     echo '<label class="inline"><input type="checkbox" name="clear_db_password" value="1"> Use an empty database password</label>';
     echo '<h2>Push API</h2><label>HTTPS endpoint <input type="url" name="api_url" value="' . h(setting($portal, 'api_url')) . '"></label>';
-    echo '<label>Message JSON field path <input name="message_path" value="' . h(setting($portal, 'message_path') ?: 'message') . '"></label>';
+    echo '<label>HTTP method <select name="api_method">';
+    $method = setting($portal, 'api_method') ?: 'POST';
+    foreach (API_PUSH_METHODS as $value) {
+        echo '<option value="' . h($value) . '"' . ($method === $value ? ' selected' : '') . '>' . h($value) . '</option>';
+    }
+    echo '</select></label><label>Title JSON field path <input name="title_path" maxlength="200" required value="' . h(setting($portal, 'title_path') ?: 'title') . '"></label>';
+    echo '<label>Message JSON field path <input name="message_path" maxlength="200" required value="' . h(setting($portal, 'message_path') ?: 'message') . '"></label>';
     $auth = api_auth_settings($portal);
     echo '<label>Authentication <select name="api_auth_type" id="api-auth-type">';
     foreach (['none' => 'None', 'api_key' => 'API key', 'oauth' => 'OAuth 2.0 (client credentials)', 'bearer' => 'Static authorization (Bearer)'] as $value => $label) {
