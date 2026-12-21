@@ -35,7 +35,8 @@ modify the broadcast schema.
 6. Create roles and users. Grant both the relevant **view** permission and the
    specific manage/live/redact permission for each screen a user needs. The
    built-in Administrator role has all permissions and cannot be edited or
-   deleted. Passwords must be at least 12 characters.
+   deleted. Passwords must be at least 12 characters. Resetting a password
+   invalidates that user's existing sessions.
 
 The portal database stores the broadcast database password and optional API
 credential. Restrict database and filesystem access, use HTTPS for the portal,

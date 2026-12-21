@@ -40,7 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$file) {
             throw new RuntimeException('Cannot write config.php. Make the application directory writable during installation.');
         }
-        chmod(__DIR__ . '/config.php', 0600);
+        if (!chmod(__DIR__ . '/config.php', 0600)) {
+            fclose($file);
+            throw new RuntimeException('Cannot restrict access to config.php. Check filesystem permissions.');
+        }
         $contents = "<?php\nreturn " . var_export($config, true) . ";\n";
         if (fwrite($file, $contents) !== strlen($contents) || !fclose($file)) {
             throw new RuntimeException('Cannot write portal configuration.');

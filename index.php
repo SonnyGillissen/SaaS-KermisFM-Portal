@@ -16,9 +16,16 @@ try {
 $page = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home';
 $user = null;
 if (!empty($_SESSION['user_id'])) {
-    $stmt = $portal->prepare('SELECT u.id, u.username, u.role_id, r.is_admin, r.permissions FROM kfp_users u JOIN kfp_roles r ON r.id = u.role_id WHERE u.id = ?');
+    $stmt = $portal->prepare('SELECT u.id, u.username, u.password_hash, u.role_id, r.is_admin, r.permissions FROM kfp_users u JOIN kfp_roles r ON r.id = u.role_id WHERE u.id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch() ?: null;
+    if (!$user || !hash_equals(hash('sha256', $user['password_hash']), (string)($_SESSION['auth_hash'] ?? ''))) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        $user = null;
+    } else {
+        unset($user['password_hash']);
+    }
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -42,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$address]);
             session_regenerate_id(true);
             $_SESSION['user_id'] = $account['id'];
+            $_SESSION['auth_hash'] = hash('sha256', $account['password_hash']);
             $_SESSION['csrf'] = bin2hex(random_bytes(32));
             redirect();
         }
