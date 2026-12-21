@@ -56,10 +56,12 @@ function message_list_controls(array $list): void {
 function message_list_pagination(array $list): void {
     $start = $list['total'] ? ($list['p'] - 1) * $list['per_page'] + 1 : 0;
     $end = min($list['p'] * $list['per_page'], $list['total']);
-    echo '<nav class="list-pagination" aria-label="Message pagination">';
-    if ($list['p'] > 1) echo '<a class="button-link" href="' . h(message_list_url($list, ['p' => $list['p'] - 1])) . '">' . icon('left') . ' Previous</a>';
+    echo '<nav class="list-pagination message-pagination" aria-label="Message pagination">';
+    if ($list['p'] > 1) echo '<a class="button-link" rel="prev" href="' . h(message_list_url($list, ['p' => $list['p'] - 1])) . '">' . icon('left') . ' Previous</a>';
+    else echo '<span class="button-link" aria-disabled="true">' . icon('left') . ' Previous</span>';
     echo '<span role="status">Page ' . $list['p'] . ' of ' . $list['pages'] . ' · Showing ' . $start . '–' . $end . ' of ' . $list['total'] . '</span>';
-    if ($list['p'] < $list['pages']) echo '<a class="button-link" href="' . h(message_list_url($list, ['p' => $list['p'] + 1])) . '">Next ' . icon('right') . '</a>';
+    if ($list['p'] < $list['pages']) echo '<a class="button-link" rel="next" href="' . h(message_list_url($list, ['p' => $list['p'] + 1])) . '">Next ' . icon('right') . '</a>';
+    else echo '<span class="button-link" aria-disabled="true">Next ' . icon('right') . '</span>';
     echo '</nav>';
 }
 

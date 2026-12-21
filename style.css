@@ -95,6 +95,10 @@ tr:last-child td { border-bottom: 0; }
 .list-pagination label { display: flex; align-items: center; gap: .75rem; margin: 0; }
 .list-pagination select { width: auto; margin: 0; }
 .list-pagination [role=status] { color: #66637c; font-size: .85rem; }
+.message-pagination { display: flex; flex: none; flex-wrap: wrap; gap: .75rem; width: 100%; padding: .75rem; background: white; border: 1px solid #e8e5f4; border-radius: .75rem; }
+.message-pagination .button-link { min-height: 44px; white-space: nowrap; }
+.message-pagination [aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.message-pagination [role=status] { flex: 1 1 12rem; text-align: center; }
 .record-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border: 1px solid #e8e5f4; border-radius: 1.1rem; color: #24233d; box-shadow: 0 24px 80px #24204855; }
 .record-dialog::backdrop { background: #24204899; backdrop-filter: blur(3px); }
 .record-dialog h2 { margin: .5rem 0 1.5rem; }
@@ -104,6 +108,7 @@ body:has(dialog[open]) { overflow: hidden; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .menu-toggle, .filter-toggle, .mobile-selection-label { display: none; }
 @media (max-width: 700px) {
+    .message-pagination { order: 0; flex-basis: auto; overflow: visible; }
     header { gap: .8rem; }
     nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: .3rem; }
     nav a { white-space: nowrap; }

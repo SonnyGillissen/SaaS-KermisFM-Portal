@@ -6,6 +6,20 @@ require_once __DIR__ . '/../messages.php';
 function expect(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
+function h($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+function icon(string $name): string {
+    return '<svg aria-hidden="true"><use href="icons.svg#' . h($name) . '"></use></svg>';
+}
+function pagination_document(array $list): DOMDocument {
+    ob_start();
+    message_list_pagination($list);
+    $html = ob_get_clean();
+    $document = new DOMDocument();
+    expect($document->loadXML('<root>' . $html . '</root>'), 'Pagination markup is invalid.');
+    return $document;
+}
 class MessageTestPDO extends PDO {
     public array $queries = [];
     public function prepare(string $query, array $options = []): PDOStatement|false {
@@ -59,4 +73,20 @@ foreach (['0', '-1', 'invalid', '9999'] as $id) {
 }
 parse_str(substr(message_list_url($second, ['p' => 3, 'edit' => 100]), 1), $parameters);
 expect($parameters['p'] === '3' && $parameters['edit'] === '100' && $parameters['page'] === 'messages' && $parameters['order'] === 'dateSent:desc', 'Navigation URLs lost list state.');
+foreach ([1, 2, 6] as $page) {
+    $state = message_list($db, ['p' => (string)$page, 'order' => 'senderName:desc', 'q' => 'Sender']);
+    $xpath = new DOMXPath(pagination_document($state));
+    expect($xpath->query('//*[@aria-disabled="true"]')->length === ($page === 2 ? 0 : 1), 'Unavailable pagination directions must remain visible and disabled.');
+    foreach (['prev' => -1, 'next' => 1] as $relation => $offset) {
+        $links = $xpath->query('//a[@rel="' . $relation . '"]');
+        $available = $page + $offset >= 1 && $page + $offset <= 6;
+        expect($links->length === ($available ? 1 : 0), 'Incorrect available pagination direction.');
+        if ($available) {
+            parse_str(substr($links->item(0)->getAttribute('href'), 1), $query);
+            expect($query['p'] === (string)($page + $offset) && $query['q'] === 'Sender' && $query['order'] === 'senderName:desc' && $query['per_page'] === '25', 'Pagination link lost the next page or active filters.');
+        }
+    }
+}
+$emptyNavigation = new DOMXPath(pagination_document($empty));
+expect($emptyNavigation->query('//*[@aria-disabled="true"]')->length === 2 && $emptyNavigation->query('//a')->length === 0, 'Empty lists must show both unavailable navigation directions.');
 echo "Message pagination, search, ordering and editor checks passed.\n";

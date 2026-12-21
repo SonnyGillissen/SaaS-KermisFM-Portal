@@ -68,7 +68,8 @@ Lists show 25 records per page, with options for 50 or 100. Use **Previous**
 and **Next** to browse; filtering, searching and ordering cover the full list,
 not just the current page, and reset pagination to the first page.
 Messages use database-side pagination: only the requested 25, 50 or 100 messages
-are loaded. Search and ordering are applied to all messages when you press
+are loaded. **Previous** and **Next** controls appear above and below the list;
+unavailable directions remain visible but disabled. Search and ordering are applied to all messages when you press
 **Apply**, rather than sending a request on every keystroke. These message
 controls also work without JavaScript. Other lists use client-side pagination
 and load their records together; without JavaScript, those lists show all records.

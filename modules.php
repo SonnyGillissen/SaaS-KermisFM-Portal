@@ -226,7 +226,10 @@ try {
 }
 $titles = ['streams' => 'Streams', 'channels' => 'Channels', 'days' => 'Day configuration', 'messages' => 'Messages', 'parking' => 'Parking garages'];
 echo '<h1>' . h($titles[$page]) . '</h1>';
-if ($page === 'messages') message_list_controls($messageList);
+if ($page === 'messages') {
+    message_list_controls($messageList);
+    message_list_pagination($messageList);
+}
 $selectable = ($page === 'streams' && (allowed($user, 'streams.live') || allowed($user, 'streams.manage'))) || (in_array($page, ['channels', 'days'], true) && allowed($user, $page . '.manage')) || ($page === 'parking' && allowed($user, 'parking.manage')) || ($page === 'messages' && allowed($user, 'messages.delete'));
 if ($selectable) echo '<form method="post">' . csrf_field();
 echo '<p class="table-hint">' . icon('left') . ' Scroll to see all columns ' . icon('right') . '</p><div class="table-wrap"><table data-list' . ($page === 'messages' ? ' data-message-list class="message-list' . ($selectable ? ' message-selectable' : '') . '"' : '') . '><thead><tr>';
