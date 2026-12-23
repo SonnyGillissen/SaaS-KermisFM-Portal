@@ -10,32 +10,48 @@ function api_https_url(string $url): void {
 }
 
 const API_PUSH_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+const API_PUSH_TOPICS = ['general' => 'Algemeen', 'wekdienst' => 'Wekdienst'];
 
-function api_validate_push(string $method, string $messagePath, string $titlePath): void {
+function api_validate_push(string $method, string $messagePath, string $titlePath, string $idPath = 'id'): void {
     if (!in_array($method, API_PUSH_METHODS, true)) {
         throw new RuntimeException('Select a valid push HTTP method.');
     }
-    foreach ([$messagePath, $titlePath] as $path) {
+    $paths = [$messagePath, $titlePath, $idPath];
+    foreach ($paths as $index => $path) {
         if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) || strlen($path) > 200) {
             throw new RuntimeException('Enter JSON field paths of up to 200 characters, such as notification.message and notification.title.');
         }
-    }
-    if ($messagePath === $titlePath || str_starts_with($messagePath, $titlePath . '.') || str_starts_with($titlePath, $messagePath . '.')) {
-        throw new RuntimeException('Title and message JSON field paths must not overlap.');
+        foreach (array_slice($paths, 0, $index) as $otherPath) {
+            if ($path === $otherPath || str_starts_with($path, $otherPath . '.') || str_starts_with($otherPath, $path . '.')) {
+                throw new RuntimeException('Title, message and ID JSON field paths must not overlap.');
+            }
+        }
     }
 }
 
-function api_push_payload(string $message, string $title, string $messagePath, string $titlePath): array {
+function api_push_payload(string $message, string $title, string $messagePath, string $titlePath, string $id = '', string $idPath = 'id'): array {
     if (trim($message) === '' || strlen($message) > 4000) throw new RuntimeException('Enter a message of up to 4000 bytes.');
     if (trim($title) === '' || strlen($title) > 200) throw new RuntimeException('Enter a title of up to 200 bytes.');
+    if (strlen($id) > 200) throw new RuntimeException('Enter an ID of up to 200 bytes.');
     $payload = [];
-    foreach ([[$messagePath, $message], [$titlePath, $title]] as [$path, $value]) {
+    $fields = [[$messagePath, $message], [$titlePath, $title]];
+    if (trim($id) !== '') $fields[] = [$idPath, $id];
+    foreach ($fields as [$path, $value]) {
         $field = &$payload;
         foreach (explode('.', $path) as $key) $field = &$field[$key];
         $field = $value;
         unset($field);
     }
     return $payload;
+}
+
+function api_push_url(string $url, string $topic): string {
+    api_https_url($url);
+    if (!array_key_exists($topic, API_PUSH_TOPICS)) throw new RuntimeException('Select a valid push topic.');
+    [$endpoint, $query] = array_pad(explode('?', $url, 2), 2, '');
+    $parameters = array_filter(explode('&', $query), static fn(string $parameter): bool => $parameter !== '' && urldecode(explode('=', $parameter, 2)[0]) !== 'topic');
+    $parameters[] = 'topic=' . rawurlencode($topic);
+    return $endpoint . '?' . implode('&', $parameters);
 }
 
 function api_auth_settings(PDO $portal): array {
