@@ -42,8 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             $url = input('api_url');
             $path = input('message_path');
             $titlePath = input('title_path');
+            $idPath = input('id_path');
             $method = input('api_method');
-            api_validate_push($method, $path, $titlePath);
+            api_validate_push($method, $path, $titlePath, $idPath);
             if ($url !== '') {
                 api_https_url($url);
             }
@@ -62,6 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') !== 'logout') {
             save_setting($portal, 'api_url', $url);
             save_setting($portal, 'message_path', $path);
             save_setting($portal, 'title_path', $titlePath);
+            save_setting($portal, 'id_path', $idPath);
             save_setting($portal, 'api_method', $method);
             foreach ($auth as $name => $value) save_setting($portal, $name, $value);
             $portal->commit();
@@ -159,6 +161,7 @@ if ($page === 'settings') {
     }
     echo '</select></label><label>Title JSON field path <input name="title_path" maxlength="200" required value="' . h(setting($portal, 'title_path') ?: 'title') . '"></label>';
     echo '<label>Message JSON field path <input name="message_path" maxlength="200" required value="' . h(setting($portal, 'message_path') ?: 'message') . '"></label>';
+    echo '<label>ID JSON field path <input name="id_path" maxlength="200" required value="' . h(setting($portal, 'id_path') ?: 'id') . '"></label><p>Title, message and optional deeplink ID are sent in the JSON body using these paths. The selected topic is sent as the topic query parameter: Algemeen as general, or Wekdienst as wekdienst.</p>';
     $auth = api_auth_settings($portal);
     echo '<label>Authentication <select name="api_auth_type" id="api-auth-type">';
     foreach (['none' => 'None', 'api_key' => 'API key', 'oauth' => 'OAuth 2.0 (client credentials)', 'bearer' => 'Static authorization (Bearer)'] as $value => $label) {

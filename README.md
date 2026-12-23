@@ -138,7 +138,8 @@ channel. Resolve those references in the broadcast system first.
 
 Settings accepts an HTTPS endpoint, configurable authentication, an HTTP method
 (POST by default, or PUT, PATCH or DELETE), and separate dotted JSON field paths
-for the title and message (defaulting to `title` and `message`). For example,
+for the title, message and optional deeplink ID (defaulting to `title`, `message`
+and `id`). For example,
 `notification.title` and `notification.message` send
 `{"notification":{"message":"...","title":"..."}}`. Paths must be distinct,
 must not contain one another, and may share a parent object. All supported
@@ -147,7 +148,12 @@ A 2xx response indicates success.
 
 The push form requires both a title of up to 200 bytes and a message of up to
 4000 bytes. Blank or whitespace-only titles and messages are rejected.
-Existing installations default to POST without a migration.
+An optional ID of up to 200 bytes is sent as a string at the configured ID path;
+leaving it blank omits the field entirely.
+Select **Algemeen** (the default) or **Wekdienst** to send `topic=general` or
+`topic=wekdienst` in the endpoint's query string, not in the JSON body.
+Other endpoint query parameters are preserved; an existing `topic` is replaced.
+Existing installations default to POST and the `id` path without a migration.
 
 Administrators can select:
 

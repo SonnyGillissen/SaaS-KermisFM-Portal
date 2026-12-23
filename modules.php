@@ -44,14 +44,16 @@ try {
         if ($page === 'push' && $action === 'send') {
             $message = input('message');
             $title = input('title');
+            $id = input('id');
             $url = setting($portal, 'api_url');
             $path = setting($portal, 'message_path');
             $titlePath = setting($portal, 'title_path') ?: 'title';
+            $idPath = setting($portal, 'id_path') ?: 'id';
             $method = setting($portal, 'api_method') ?: 'POST';
             if (!$url || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path)) throw new RuntimeException('An administrator must configure the push endpoint and message field.');
-            api_https_url($url);
-            api_validate_push($method, $path, $titlePath);
-            $payload = api_push_payload($message, $title, $path, $titlePath);
+            $url = api_push_url($url, input('topic'));
+            api_validate_push($method, $path, $titlePath, $idPath);
+            $payload = api_push_payload($message, $title, $path, $titlePath, $id, $idPath);
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
             $headers = array_merge($headers, api_auth_headers(api_auth_settings($portal)));
             $curl = curl_init($url);
@@ -193,7 +195,11 @@ if ($error) {
     if ($page === 'messages' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') return;
 }
 if ($page === 'push') {
-    echo '<h1>Send push notification</h1><p>The title and message are required and sent to the configured endpoint.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title <input name="title" maxlength="200" required value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><button>Send notification</button></form>';
+    echo '<h1>Send push notification</h1><p>The title and message are required. The optional ID enables deeplinking. These fields are sent in the JSON body; the topic is sent as a query parameter.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="send"><label>Title <input name="title" maxlength="200" required value="' . h(input('title')) . '"></label><label>Message <textarea name="message" maxlength="4000" required>' . h(input('message')) . '</textarea></label><label>ID (optional, for deeplinking) <input name="id" maxlength="200" value="' . h(input('id')) . '"></label><label>Topic <select name="topic" required>';
+    foreach (API_PUSH_TOPICS as $value => $label) {
+        echo '<option value="' . h($value) . '"' . ((input('topic') ?: 'general') === $value ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    echo '</select></label><button>Send notification</button></form>';
     return;
 }
 if (!$broadcast) return;
